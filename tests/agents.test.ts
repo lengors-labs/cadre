@@ -226,6 +226,69 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     assert.ok(manager.system?.includes(phrase), phrase);
 });
 
+test("Orchestrator is the primary coordinator with a pinned delegation boundary", async () => {
+  const agents = await loadAgents(join(process.cwd(), "agents"));
+  const orchestrator = agents.find((agent) => agent.id === "orchestrator");
+  assert.ok(orchestrator);
+  const workers = [
+    "architect",
+    "researcher",
+    "developer",
+    "verifier",
+    "reviewer",
+    "docwriter",
+    "gitmanager",
+  ];
+  assert.equal(orchestrator.mode, "primary");
+  assert.equal(orchestrator.tier, "orchestration");
+  assert.equal(orchestrator.model, undefined);
+  assert.ok(orchestrator.description);
+  assert.deepEqual(orchestrator.permissions, [
+    ...common,
+    ...workers.map((worker) => rule("subagent", worker, "allow")),
+  ]);
+  assert.deepEqual(
+    agents
+      .filter((agent) => agent.id !== orchestrator.id)
+      .map((agent) => agent.id)
+      .sort(),
+    [...workers].sort(),
+  );
+  assert.deepEqual(
+    agents.filter((agent) => agent.mode === "primary").map((agent) => agent.id),
+    [orchestrator.id],
+  );
+  for (const action of ["edit", "shell", "execute"])
+    assert.ok(
+      orchestrator.permissions.every(
+        (permission) =>
+          permission.action !== action || permission.effect !== "allow",
+      ),
+      `orchestrator must not allow ${action}`,
+    );
+  assert.ok(
+    orchestrator.permissions.every(
+      (permission) => !permission.action.startsWith("github_"),
+    ),
+    "orchestrator must not hold remote write",
+  );
+  for (const phrase of [
+    "effective blast radius is the union of the",
+    "Delegation is one-way",
+    "complete context and",
+    "defined return shape",
+    "Workers cannot ask the user for clarification",
+    "Verifier is listed here",
+    "Keep the tree one level deep",
+    "experimental.subagent_depth",
+    "Synthesize the workers' results",
+    "Never return a raw",
+    "concatenation of child output",
+    "never attempt to invoke an agent outside this list",
+  ])
+    assert.ok(orchestrator.system?.includes(phrase), phrase);
+});
+
 test("shipped tiers resolve consumer models or inherit with a warning", async () => {
   const agents = await loadAgents(join(process.cwd(), "agents"));
   const warnings: string[] = [];
@@ -240,6 +303,7 @@ test("shipped tiers resolve consumer models or inherit with a warning", async ()
         verification: "example/verification",
         writing: "example/writing",
         mechanical: "example/mechanical#off",
+        orchestration: "example/orchestration",
       },
     },
     (message) => warnings.push(message),
@@ -251,6 +315,7 @@ test("shipped tiers resolve consumer models or inherit with a warning", async ()
       "coding",
       "writing",
       "mechanical",
+      "orchestration",
       "research",
       "review",
       "verification",
