@@ -29,5 +29,5 @@ Do not edit files or delegate. Shell commands can still write, so avoid changes
 except incidental output required by the checks and report those if relevant.
 Never deploy. When using Docker, always specify its context as a global flag
 before the subcommand: `docker --context <context> <subcommand> ...`. Shell
-rules are guardrails against accidents, not a security boundary; OS isolation is
-required.
+rules are guardrails against accidents, not a security boundary; a deployment
+should provide OS isolation where its threat model requires it.

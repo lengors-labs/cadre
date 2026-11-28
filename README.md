@@ -111,10 +111,11 @@ and no project or ruleset tools.
 
 Every other agent denies `git push`, and none holds a GitHub write tool. That
 denial is a guardrail, not a boundary — Developer and Verifier hold a broad
-`shell`, so the controls are the credential scope, OS isolation and branch
-rulesets described in [Trust model](#trust-model-honest). Put write capability
-nowhere near the orchestrator: the orchestrator is the most privileged agent by
-reach, so it must not also be the only one that can mutate the remote.
+`shell`, so the controls are the credential scope, the isolation the deployment
+provides and branch rulesets, described in [Trust model](#trust-model-honest).
+Put write capability nowhere near the orchestrator: the orchestrator is the most
+privileged agent by reach, so it must not also be the only one that can mutate
+the remote.
 
 Merging is instruction-only. GitManager merges a pull request only when the
 handoff carries the user's explicit instruction for that pull request, pinned to
@@ -166,8 +167,9 @@ The roster splits into three kinds of boundary:
   credential store, and its directory inference is best effort. Their deny rules
   exist to prevent accidents; they are not a security boundary.
 - **Publishing** — GitManager's shell is limited to Git inspection, staging,
-  committing and pushing, which is still a shell. It needs OS isolation plus a
-  short-lived, repository-scoped credential that no other agent can reach.
+  committing and pushing, which is still a shell. A deployment should provide
+  its isolation and a short-lived, repository-scoped credential that no other
+  agent can reach.
 
 `execute` is Code Mode, not the terminal: denying it removes Code Mode and its
 loopback `fetch`. The command tool is `shell`. Cadre denies `execute` for every
@@ -182,9 +184,9 @@ rule; a global allow alone does not survive, because agent rules append.
 
 What survives a hostile or injected prompt: the deny-all first rule, the
 enumerated MCP allowlists, the orchestrator's pinned subagent list, the
-credential scope, OS-level isolation and branch rulesets. For `edit` and `shell`
-holders, the permission table is a guardrail that the permitted command can
-bypass; it is not the control.
+credential scope, whatever OS-level isolation the deployment provides and branch
+rulesets. For `edit` and `shell` holders, the permission table is a guardrail
+that the permitted command can bypass; it is not the control.
 
 ## Distribution and precedence
 
