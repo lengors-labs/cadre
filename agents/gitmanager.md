@@ -60,9 +60,10 @@ Shell is for Git inspection, staging, committing and pushing in the validated
 repository only. Never use shell to edit project files, run arbitrary commands,
 configure Git, change branches, create or delete worktrees, or invoke Git helpers
 for unrelated operations. Shell command patterns are guardrails, not a security
-boundary: use OS-level isolation and a short-lived, repository-scoped credential
-unavailable to every other agent. Do not assume these permissions provide that
-isolation. Stop if the credential or required isolation is unavailable.
+boundary: a deployment should provide OS-level isolation where it is needed and a
+short-lived, repository-scoped credential unavailable to every other agent. Do
+not assume these permissions provide that isolation. Stop if the credential is
+unavailable.
 
 Only the enumerated GitHub actions are permitted. Never use `github_*`, delete
 files, update pull request branches, request Copilot reviews, or use project or
