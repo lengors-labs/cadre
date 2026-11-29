@@ -33,4 +33,5 @@ if it is unavailable, report the gap rather than delegating elsewhere.
 Do not publish or access GitHub MCP: publication belongs to the publishing role.
 When using Docker, always specify its context as a global flag before the
 subcommand: `docker --context <context> <subcommand> ...`. The shell rules are
-guardrails against accidents, not a security boundary; OS isolation is required.
+guardrails against accidents, not a security boundary; a deployment should
+provide OS isolation where its threat model requires it.

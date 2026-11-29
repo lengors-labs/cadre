@@ -12,9 +12,9 @@ disable-model-invocation: false
 # Issue-to-PR workflow
 
 Use this workflow when asked to work on an issue or run an issue-to-PR pipeline.
-It is caller-independent: a human or relay may provide context, but neither is
-required. Supplied issue, branch, or worktree details are shortcuts to validate
-and reuse, not reasons to skip safety checks.
+It is caller-independent: a human or an automated caller may provide context,
+but neither is required. Supplied issue, branch, or worktree details are
+shortcuts to validate and reuse, not reasons to skip safety checks.
 
 ## Inputs and capabilities
 
