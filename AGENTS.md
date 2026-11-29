@@ -2,21 +2,20 @@
 
 ## Project
 
-Generic, language-agnostic starting point for new repositories in the `lengors-labs`
-organization. It carries the repository-level content that `lengors-labs/.github`
-cannot supply — code owners, license, README, these instructions and the release
-pipeline — and is consumed through GitHub's "Use this template" feature rather than
-by branching.
+`cadre` is the `lengors-labs` OpenCode agent plugin. It ships one reviewed roster
+of agent definitions and the `issue-workflow` skill as a package declared per
+repository in `opencode.jsonc` and pinned by release tag, so projects share the
+same boundaries instead of each developer maintaining a private set. Agents are
+plain Markdown in `agents/`, registered by `src/index.js`; the package is
+model-agnostic, and each agent's `tier` is mapped to a provider model by the
+consuming repository.
 
-No package manager or build system. Changes are Markdown, YAML and one JavaScript
-configuration file for semantic-release; there is no test suite. Verify a change by
-reviewing the rendered Markdown and by parsing the YAML and JavaScript for syntax
-errors (`node --check .releaserc.js`), and, when references are touched, by following
-the linked paths in the `lengors-labs` organization.
-
-Note: every generated repository starts from this content, so treat edits here as
-changes to the baseline of all future projects. Keep files generic — nothing specific
-to a language, framework or program type belongs in this repository.
+Node.js 24 and npm with a committed lockfile. ESM, no build step: `src/index.js`
+is published as-is. Verify a change with the same checks CI runs — `npm run
+lint`, `npm run prettier:check`, `npm run typecheck` and `npm test`
+(`tsx --test tests/*.test.ts`) — plus `node --check .releaserc.js` when the
+release configuration is touched. `.github/workflows/validate.yml` runs this set
+on pull requests and gates every release.
 
 ## Branching and worktree setup
 
