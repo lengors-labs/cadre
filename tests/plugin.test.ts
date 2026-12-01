@@ -27,8 +27,12 @@ test("registers replay-safe transforms and makes the workflow skill available", 
       get: () => undefined,
       add: (skill: (typeof skills)[number]) => skills.push(skill),
     } as never);
-    assert.equal(skills[0].id, "issue-workflow");
-    assert.match(skills[0].content, /Issue-to-PR workflow/);
+    assert.deepEqual(
+      skills.map((skill) => skill.id),
+      ["draft-issue", "issue-workflow"],
+    );
+    assert.match(skills[0].content, /Draft-issue workflow/);
+    assert.match(skills[1].content, /Issue-to-PR workflow/);
     transforms.agent({
       get: () => undefined,
       update: (id: string, apply: (agent: unknown) => void) => {
