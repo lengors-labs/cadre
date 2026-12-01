@@ -43,7 +43,6 @@ test(
     for (const path of [
       "src/index.js",
       "src/definitions.js",
-      "agents/placeholder.txt",
       "agents/architect.md",
       "agents/developer.md",
       "agents/docwriter.md",
@@ -107,7 +106,7 @@ test(
     }
     assert.equal(warnings.length, 8);
     assert.equal(plugin.id, 'cadre');
-    assert.equal(skills[0].id, 'issue-workflow');
+    assert.deepEqual(skills.map(s => s.id), ['draft-issue', 'issue-workflow']);
     assert.ok(skills[0].path.includes('node_modules'));
   `;
     execFileSync(process.execPath, ["--input-type=module", "-e", script], {
