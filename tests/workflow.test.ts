@@ -43,3 +43,23 @@ test("merge is explicit-instruction only and pinned to the reviewed head", async
     assert.ok(workflow.includes(requirement), requirement);
   assert.ok(!workflow.includes("Do not merge the PR"));
 });
+
+test("issue workflow binds the worktree with the cadre worktree tool", async () => {
+  const workflow = await readFile("skills/issue-workflow/SKILL.md", "utf8");
+  for (const requirement of [
+    "cadre_worktree_bind",
+    "opencode_session_move",
+    "<owner>-<repo>-agent-<issue>-<suffix>",
+    "Verify the returned directory",
+    "Move the session back to the previous directory",
+    "may override the name format",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+  assert.ok(!workflow.includes("cadre.agentWorktreeDir"));
+});
+
+test("opencode.jsonc carries the plugin declaration and no worktree directory", async () => {
+  const config = await readFile("opencode.jsonc", "utf8");
+  assert.ok(config.includes('"plugins"'), "plugin declaration present");
+  assert.ok(!config.includes("worktree.directory"), "no worktree.directory");
+});

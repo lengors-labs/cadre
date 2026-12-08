@@ -60,8 +60,9 @@ one repository.
 
 ## 2. Classify the change and prepare an isolated workspace
 
-Requires: repository-host read access, codebase access, and worktree/branch
-creation capability if a suitable workspace is not already available.
+Requires: repository-host read access, codebase access, and cadre worktree-bind
+capability if a suitable workspace is not already
+available.
 
 - Classify the change as a feature, bug fix, or other maintenance work, following
   the repository's branch naming convention. If classification is genuinely
@@ -70,22 +71,25 @@ creation capability if a suitable workspace is not already available.
 - If the caller supplied a branch/worktree, verify its repository, issue, base,
   isolation, and compliance with `AGENTS.md`. Reuse it only if suitable; a
   validated branch's existence alone is not a conflict requiring another prompt.
-- Identify the primary checkout from the repository's worktree metadata when
-  local Git operations require it; do not assume the current worktree is the
-  primary clone.
 - Otherwise, continue in the current workspace only if it is demonstrably the
   correct isolated issue workspace. If not, create the required branch/worktree
   from the up-to-date resolved base, following `AGENTS.md` (including any further
-  synchronization requirements). Resolve its location as follows, then immediately
-  confirm the new branch is synchronized as required:
-  - Use the location prescribed by `AGENTS.md` if it provides one.
-  - Otherwise read `cadre.agentWorktreeDir` as a path from the primary checkout's
-    effective Git configuration. Git path handling expands `~`, but not arbitrary
-    environment variables. Require an absolute path after expansion; if it is
-    unset or invalid, ask the user for an absolute root rather than guessing.
-  - Under that configured or user-supplied root, use
-    `<owner>/<repo>/agent-<issue_number>`. Do not modify Git configuration unless
-    explicitly requested. A suitable supplied or current worktree needs no root.
+  synchronization requirements), then bind the session to it before delegating:
+  - Call `cadre_worktree_bind` with the issue branch and the worktree `name`. The
+    tool creates the worktree checked out on the issue branch and moves the
+    session into it, so children inherit the worktree directory at spawn. The
+    name defaults to `<owner>-<repo>-agent-<issue>-<suffix>`, where `<suffix>` is
+    a short random hash; it is a single path segment with no separators, so it
+    stays unique whether the root is shared across repositories or scoped to one.
+    `AGENTS.md` may override the name format, but the result must stay a single
+    path segment with no separators, must not already exist under the resolved
+    root, and, when the root is shared, must embed the repository identity and a
+    unique suffix. If an override cannot satisfy those, fall back to the default
+    and report it.
+  - Verify the returned directory matches the intended worktree before
+    delegating.
+  - Move the session back to the previous directory with `opencode_session_move`
+    when the workflow ends.
 - If an unvalidated intended branch already exists locally or remotely, its
   workspace or ownership is uncertain, its issue/base context is mismatched, or
   the workspace has unrelated changes, do not overwrite, delete, or repurpose it.
@@ -295,29 +299,6 @@ only with the required capability and authorization, in the validated repository
 or worktree. Repository guidance and safety restrictions take precedence. Stop
 and report failures; do not discard or stage unrelated work. Variables below are
 validated values supplied by the workflow, not literal placeholders to execute.
-
-### Primary checkout and configured root
-
-In Bash, read the first NUL-delimited worktree record without splitting spaces or
-newlines in its path. The first entry is the main worktree, which may be bare or
-unavailable; confirm it is an accessible checkout before relying on it.
-
-```bash
-if ! IFS= read -r -d '' entry < <(git worktree list --porcelain -z); then
-  printf '%s\n' 'Cannot read worktree metadata' >&2; exit 1
-fi
-case "$entry" in
-  'worktree '*) primary=${entry#worktree } ;;
-  *) printf '%s\n' 'Cannot identify the primary worktree' >&2; exit 1 ;;
-esac
-test "$(git -C "$primary" rev-parse --is-inside-work-tree)" = true || exit 1
-git -C "$primary" config --path --get cadre.agentWorktreeDir
-```
-
-The last operation returns status 1 when the key is absent: ask for a root then.
-Other errors are not evidence that the key is unset; stop and report them.
-Validate that the returned or supplied root is absolute after Git path expansion.
-Do not create a worktree from an invalid or ambiguous location.
 
 ### Identity and publishing
 
