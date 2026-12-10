@@ -60,9 +60,7 @@ one repository.
 
 ## 2. Classify the change and prepare an isolated workspace
 
-Requires: repository-host read access, codebase access, and cadre worktree-bind
-capability if a suitable workspace is not already
-available.
+Requires: repository-host read access and codebase access.
 
 - Classify the change as a feature, bug fix, or other maintenance work, following
   the repository's branch naming convention. If classification is genuinely
@@ -72,15 +70,18 @@ available.
   isolation, and compliance with `AGENTS.md`. Reuse it only if suitable; a
   validated branch's existence alone is not a conflict requiring another prompt.
 - Otherwise, continue in the current workspace only if it is demonstrably the
-  correct isolated issue workspace. If not, create the required branch/worktree
-  from the up-to-date resolved base, following `AGENTS.md` (including any further
-  synchronization requirements), then bind the session to it before delegating:
-  - Call `cadre_worktree_bind` with the issue branch and the worktree `name`. The
-    tool creates the worktree checked out on the issue branch and moves the
-    session into it, so children inherit the worktree directory at spawn. The
-    name defaults to `<owner>-<repo>-agent-<issue>-<suffix>`, where `<suffix>` is
-    a short random hash; it is a single path segment with no separators, so it
-    stays unique whether the root is shared across repositories or scoped to one.
+  correct isolated issue workspace. If not, create the required workspace from
+  the up-to-date resolved base, following `AGENTS.md` (including any further
+  synchronization requirements), then move the session into it before
+  delegating:
+  - Create the worktree with `opencode.worktree_create` using the worktree
+    `name`, and move the session into it with `opencode.session_move` before
+    delegating, so children inherit the worktree directory at spawn. The
+    checkout is detached at the base tip: the implementation step creates the
+    issue branch there. The name defaults to
+    `<owner>-<repo>-agent-<issue>-<suffix>`, where `<suffix>` is a short random
+    hash; it is a single path segment with no separators, so it stays unique
+    whether the root is shared across repositories or scoped to one.
     `AGENTS.md` may override the name format, but the result must stay a single
     path segment with no separators, must not already exist under the resolved
     root, and, when the root is shared, must embed the repository identity and a
@@ -88,7 +89,7 @@ available.
     and report it.
   - Verify the returned directory matches the intended worktree before
     delegating.
-  - Move the session back to the previous directory with `opencode_session_move`
+  - Move the session back to the previous directory with `opencode.session_move`
     when the workflow ends.
 - If an unvalidated intended branch already exists locally or remotely, its
   workspace or ownership is uncertain, its issue/base context is mismatched, or
@@ -105,6 +106,9 @@ available.
 
 Requires: codebase read/search and file write access.
 
+- A freshly created worktree is checked out detached at the base tip: create the
+  issue branch there, named per the convention in step 2, with `git switch -c`
+  before the first change.
 - For a requested follow-up to an existing solution, re-read the issue and locate
   its existing PR. Validate and reuse the issue branch/worktree under step 2; do
   not create a duplicate PR or repurpose another workspace. If the PR is merged or
