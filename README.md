@@ -80,7 +80,7 @@ are subagents that a caller invokes.
 
 | Agent        | Mode     | Holds                                                                                                | Why the boundary                                                                                                   |
 | :----------- | :------- | :--------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
-| Orchestrator | primary  | `read`, `glob`, `grep`; `subagent` pinned to the seven workers                                       | No `edit`, no `shell`, no remote write. Its reach is delegation, so the pinned list is the real blast radius.      |
+| Orchestrator | primary  | `read`, `glob`, `grep`, `issue-workflow`, `draft-issue`; `subagent` pinned to the seven workers      | No `edit`, no `shell`, no remote write. Its reach is delegation, so the pinned list is the real blast radius.      |
 | Architect    | subagent | `read`, `glob`, `grep`                                                                               | No web tools: it consumes the researcher's brief, so one source cannot be read two ways. No `shell` and no `edit`. |
 | Researcher   | subagent | `read`, `glob`, `grep`, `webfetch`, `websearch`; eight enumerated read-only GitHub tools             | The only read-only agent with web access, and it has no `shell`: cluster inspection goes through Verifier.         |
 | Developer    | subagent | `read`, `edit`, `glob`, `grep`, `webfetch`, `websearch`, guarded `shell`; Verifier as its only child | The only agent with both `edit` and `shell`. No GitHub MCP: publication belongs to GitManager.                     |
@@ -92,6 +92,14 @@ are subagents that a caller invokes.
 Every definition begins with a deny-all rule, then allows only the capabilities
 listed. Reads of `*.env` and `*.env.*` are denied for all agents; Developer,
 Verifier and DocWriter also deny `external_directory`.
+
+Skills are granted per agent by name, never with a wildcard: a
+`{ action: skill, resource: <id>, effect: allow }` rule. The grant is
+load-bearing: without it the deny-all first rule removes the `skill` tool from
+the agent's schema entirely, so a missing grant is silent unreachability, not
+a denied call. Every shipped skill must be granted to at least one agent,
+which the test suite enforces, and an agent with no procedure gets no grant:
+the default is none.
 
 Delegation is one level deep: `experimental.subagent_depth` defaults to `1`, so
 a worker cannot spawn another worker. The orchestrator lists Verifier directly
