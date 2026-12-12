@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import test from "node:test";
-import { loadAgents, resolveAgentTiers } from "../src/definitions.js";
+import {
+  loadAgents,
+  loadSkills,
+  resolveAgentTiers,
+} from "../src/definitions.js";
 
 const rule = (action: string, resource: string, effect: "allow" | "deny") => ({
   action,
@@ -245,6 +249,8 @@ test("Orchestrator is the primary coordinator with a pinned delegation boundary"
   assert.ok(orchestrator.description);
   assert.deepEqual(orchestrator.permissions, [
     ...common,
+    rule("skill", "issue-workflow", "allow"),
+    rule("skill", "draft-issue", "allow"),
     rule("opencode_worktree_create", "*", "allow"),
     rule("opencode_session_move", "*", "allow"),
     ...workers.map((worker) => rule("subagent", worker, "allow")),
@@ -297,6 +303,25 @@ test("Orchestrator is the primary coordinator with a pinned delegation boundary"
     "never delegate workspace preparation or session\nmovement to a worker",
   ])
     assert.ok(orchestrator.system?.includes(phrase), phrase);
+});
+
+test("every shipped skill is granted by name to at least one agent", async () => {
+  const agents = await loadAgents(join(process.cwd(), "agents"));
+  const skills = await loadSkills(join(process.cwd(), "skills"));
+  assert.ok(skills.length > 0);
+  for (const skill of skills) {
+    assert.ok(
+      agents.some((agent) =>
+        agent.permissions.some(
+          (permission) =>
+            permission.action === "skill" &&
+            permission.resource === skill.id &&
+            permission.effect === "allow",
+        ),
+      ),
+      `skill ${skill.id} is not granted to any agent`,
+    );
+  }
 });
 
 test("shipped tiers resolve consumer models or inherit with a warning", async () => {
