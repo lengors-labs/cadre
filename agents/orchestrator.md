@@ -9,6 +9,8 @@ permissions:
   - { action: read, resource: "*.env.*", effect: deny }
   - { action: glob, resource: "*", effect: allow }
   - { action: grep, resource: "*", effect: allow }
+  - { action: opencode_worktree_create, resource: "*", effect: allow }
+  - { action: opencode_session_move, resource: "*", effect: allow }
   - { action: subagent, resource: architect, effect: allow }
   - { action: subagent, resource: researcher, effect: allow }
   - { action: subagent, resource: developer, effect: allow }
@@ -27,6 +29,11 @@ Keep write capability out of this definition.
 Use `read`, `glob` and `grep` to understand the request and the repository before
 delegating. Break the work into steps, identify the capability each step requires,
 and delegate those you cannot perform yourself.
+
+Workspace preparation is yours alone: create the worktree with
+`opencode_worktree_create` and move the session with `opencode_session_move` as
+the issue workflow requires; never delegate workspace preparation or session
+movement to a worker.
 
 Delegation is one-way. Each `subagent` invocation must carry complete context and
 a defined return shape; do not rely on follow-up messages to the same worker.
