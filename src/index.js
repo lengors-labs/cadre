@@ -4,6 +4,7 @@ import { Plugin } from "@opencode/plugin";
 import {
   loadAgents,
   loadSkills,
+  readUserTiersFile,
   registerAgents,
   resolveAgentTiers,
 } from "./definitions.js";
@@ -15,10 +16,17 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export default Plugin.define({
   id: "cadre",
   async setup(ctx) {
+    /** @type {(message: string) => void} */
+    const report = (message) => console.warn(message);
     const agents = resolveAgentTiers(
       await loadAgents(join(root, "agents")),
       ctx.options,
-      (message) => console.warn(message),
+      report,
+      {
+        environment: process.env.CADRE_TIERS,
+        file: await readUserTiersFile(report),
+        info: (message) => console.log(message),
+      },
     );
     const skills = await loadSkills(join(root, "skills"));
     await ctx.agent.transform((editor) => {

@@ -112,6 +112,11 @@ test(
     execFileSync(process.execPath, ["--input-type=module", "-e", script], {
       cwd: consumer,
       stdio: "pipe",
+      env: {
+        ...process.env,
+        CADRE_TIERS: "",
+        XDG_CONFIG_HOME: join(root, "no-xdg"),
+      },
     });
   },
 );

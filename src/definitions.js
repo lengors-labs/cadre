@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { Model, Skill } from "@opencode/plugin";
 import { parseDocument } from "yaml";
 
@@ -198,14 +198,112 @@ export function validateCadreAgent(agent, path) {
   }
 }
 
+const TIER_NAME = /^[a-z][a-z0-9-]*$/;
+
+/**
+ * Raw user-level tier sources, as handed to `resolveAgentTiers`: the value of
+ * `$CADRE_TIERS` and the contents of the user tiers file. `undefined` means
+ * absent; an empty `CADRE_TIERS` value is absent too.
+ * @typedef {{ environment?: string, file?: string, info?: (message: string) => void }} TierChain
+ */
+
+/** @param {NonNullable<AgentDefinition['model']>} model @returns {string} */
+function formatModel(model) {
+  return `${model.providerID}/${model.id}${model.variant === undefined ? "" : `#${model.variant}`}`;
+}
+
+/**
+ * Parse a user-level tier source (the `CADRE_TIERS` value or the tiers file
+ * contents). Tier-name validation matches the options path; values follow the
+ * same provider/model#variant grammar as agent frontmatter (string or record
+ * form). Failures are contained: one warning identifies the source and the
+ * reason, the whole source is discarded, and the chain falls through to
+ * inheritance.
+ * @param {string} raw
+ * @param {string} label
+ * @param {(message: string) => void} report
+ * @returns {Map<string, NonNullable<AgentDefinition['model']>>}
+ */
+function parseUserTiers(raw, label, report) {
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    report(
+      `cadre: ignoring ${label}: invalid JSON${error instanceof Error ? `: ${error.message}` : ""}`,
+    );
+    return new Map();
+  }
+  if (!record(parsed)) {
+    report(`cadre: ignoring ${label}: expected a JSON object`);
+    return new Map();
+  }
+  /** @type {Map<string, NonNullable<AgentDefinition['model']>>} */
+  const models = new Map();
+  for (const [tier, value] of Object.entries(parsed)) {
+    if (!TIER_NAME.test(tier)) {
+      report(`cadre: ignoring ${label}: invalid tier name ${tier}`);
+      return new Map();
+    }
+    try {
+      models.set(tier, parseModel(value, `tier ${tier}`));
+    } catch (error) {
+      report(
+        `cadre: ignoring ${label}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return new Map();
+    }
+  }
+  return models;
+}
+
+/**
+ * Read the user-level tiers file, honouring `$XDG_CONFIG_HOME` when set and
+ * absolute; a relative value is ignored in favour of `$HOME/.config`, per the
+ * XDG Base Directory spec. A missing file is absent and stays quiet; an
+ * existing but unreadable one warns and is skipped so the chain falls through.
+ * @param {(message: string) => void} report
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {Promise<string | undefined>} file contents, or undefined when absent
+ */
+export async function readUserTiersFile(report, env = process.env) {
+  const xdg = env.XDG_CONFIG_HOME;
+  const configHome =
+    xdg !== undefined && isAbsolute(xdg)
+      ? xdg
+      : env.HOME
+        ? join(env.HOME, ".config")
+        : undefined;
+  if (!configHome) return undefined;
+  const path = join(configHome, "cadre", "tiers.json");
+  let contents;
+  try {
+    contents = await readFile(path, "utf8");
+  } catch (error) {
+    if (/** @type {NodeJS.ErrnoException} */ (error)?.code === "ENOENT")
+      return undefined;
+    report(
+      `cadre: ignoring the user tiers file ${path}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return undefined;
+  }
+  return contents;
+}
+
 /**
  * Resolve tier mappings once, before registering the synchronous transform.
+ * Precedence is per tier: the repository's `options.tiers` (validated loudly,
+ * as before), then the `$CADRE_TIERS` environment value and the user tiers
+ * file (contained: a malformed source warns and falls through), then session
+ * inheritance. When the chain carries an `info` callback, each tier's resolved
+ * model and source is reported once at startup.
  * @param {AgentDefinition[]} agents
  * @param {unknown} options
  * @param {(message: string) => void} report
+ * @param {TierChain} [chain]
  * @returns {AgentDefinition[]}
  */
-export function resolveAgentTiers(agents, options, report) {
+export function resolveAgentTiers(agents, options, report, chain) {
   if (options !== undefined && !record(options))
     throw new Error("cadre: plugin options must be an object");
   const tiers = options?.tiers;
@@ -213,15 +311,48 @@ export function resolveAgentTiers(agents, options, report) {
     throw new Error("cadre: options.tiers must be an object");
   /** @type {Map<string, NonNullable<AgentDefinition['model']>>} */
   const models = new Map();
+  /** @type {Map<string, string>} */
+  const sources = new Map();
   for (const [tier, value] of Object.entries(tiers ?? {})) {
-    if (!/^[a-z][a-z0-9-]*$/.test(tier) || typeof value !== "string")
+    if (!TIER_NAME.test(tier) || typeof value !== "string")
       throw new Error(`cadre: invalid mapping for tier ${tier}`);
     models.set(tier, parseModel(value, `cadre: tier ${tier}`));
+    sources.set(tier, "options");
+  }
+  /**
+   * @type {{ label: string, source: string, raw: string | undefined }[]}
+   */
+  const userSources = [
+    { label: "CADRE_TIERS", source: "environment", raw: chain?.environment },
+    { label: "the user tiers file", source: "file", raw: chain?.file },
+  ];
+  for (const { label, source, raw } of userSources) {
+    if (raw === undefined || (source === "environment" && raw === "")) continue;
+    for (const [tier, model] of parseUserTiers(raw, label, report)) {
+      if (!models.has(tier)) {
+        models.set(tier, model);
+        sources.set(tier, source);
+      }
+    }
+  }
+  if (chain?.info) {
+    /** @type {Set<string>} */
+    const reported = new Set();
+    for (const agent of agents) {
+      if (agent.disabled || !agent.tier || reported.has(agent.tier)) continue;
+      reported.add(agent.tier);
+      const model = models.get(agent.tier);
+      chain.info(
+        model === undefined
+          ? `cadre: tier ${agent.tier} -> session model (inherited)`
+          : `cadre: tier ${agent.tier} -> ${formatModel(model)} (${sources.get(agent.tier)})`,
+      );
+    }
   }
   return agents.map((agent) => {
     if (agent.disabled || !agent.tier) return agent;
     const model = models.get(agent.tier);
-    if (!model) {
+    if (model === undefined) {
       report(
         `cadre: agent ${agent.id} has unmapped tier ${agent.tier}; inheriting the session model`,
       );
