@@ -245,6 +245,8 @@ test("Orchestrator is the primary coordinator with a pinned delegation boundary"
   assert.ok(orchestrator.description);
   assert.deepEqual(orchestrator.permissions, [
     ...common,
+    rule("opencode_worktree_create", "*", "allow"),
+    rule("opencode_session_move", "*", "allow"),
     ...workers.map((worker) => rule("subagent", worker, "allow")),
   ]);
   assert.deepEqual(
@@ -272,6 +274,12 @@ test("Orchestrator is the primary coordinator with a pinned delegation boundary"
     ),
     "orchestrator must not hold remote write",
   );
+  for (const action of ["opencode_worktree_create", "opencode_session_move"])
+    for (const other of agents.filter((agent) => agent.id !== orchestrator.id))
+      assert.ok(
+        !other.permissions.some((permission) => permission.action === action),
+        `${other.id} must not hold ${action}`,
+      );
   for (const phrase of [
     "effective blast radius is the union of the",
     "Delegation is one-way",
@@ -285,6 +293,8 @@ test("Orchestrator is the primary coordinator with a pinned delegation boundary"
     "Never return a raw",
     "concatenation of child output",
     "never attempt to invoke an agent outside this list",
+    "Workspace preparation is yours alone",
+    "never delegate workspace preparation or session\nmovement to a worker",
   ])
     assert.ok(orchestrator.system?.includes(phrase), phrase);
 });

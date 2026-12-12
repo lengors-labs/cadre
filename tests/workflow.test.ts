@@ -61,6 +61,20 @@ test("issue workflow prepares the workspace with the OpenCode worktree tools", a
   assert.ok(!workflow.includes("cadre.agentWorktreeDir"));
 });
 
+test("workspace preparation is owned by the orchestrator and never delegated", async () => {
+  const workflow = await readFile("skills/issue-workflow/SKILL.md", "utf8");
+  for (const requirement of [
+    "Workspace preparation belongs to the orchestrator",
+    "which performs it itself",
+    "Never delegate workspace preparation or",
+    "session movement to any worker; branch creation is not a delegable",
+    "preparation task: the implementing Developer creates the issue branch as its",
+    "first act in step 3.",
+    "Developer creates the issue branch there as its first act in the",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+});
+
 test("opencode.jsonc carries the plugin declaration and no worktree directory", async () => {
   const config = await readFile("opencode.jsonc", "utf8");
   assert.ok(config.includes('"plugins"'), "plugin declaration present");
