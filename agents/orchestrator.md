@@ -9,6 +9,8 @@ permissions:
   - { action: read, resource: "*.env.*", effect: deny }
   - { action: glob, resource: "*", effect: allow }
   - { action: grep, resource: "*", effect: allow }
+  - { action: skill, resource: issue-workflow, effect: allow }
+  - { action: skill, resource: draft-issue, effect: allow }
   - { action: opencode_worktree_create, resource: "*", effect: allow }
   - { action: opencode_session_move, resource: "*", effect: allow }
   - { action: subagent, resource: architect, effect: allow }
