@@ -69,6 +69,11 @@ Requires: repository-host read access and codebase access.
 - If the caller supplied a branch/worktree, verify its repository, issue, base,
   isolation, and compliance with `AGENTS.md`. Reuse it only if suitable; a
   validated branch's existence alone is not a conflict requiring another prompt.
+- Workspace preparation belongs to the orchestrator — the coordinating primary
+  agent — which performs it itself. Never delegate workspace preparation or
+  session movement to any worker; branch creation is not a delegable
+  preparation task: the implementing Developer creates the issue branch as its
+  first act in step 3.
 - Otherwise, continue in the current workspace only if it is demonstrably the
   correct isolated issue workspace. If not, create the required workspace from
   the up-to-date resolved base, following `AGENTS.md` (including any further
@@ -106,8 +111,9 @@ Requires: repository-host read access and codebase access.
 
 Requires: codebase read/search and file write access.
 
-- A freshly created worktree is checked out detached at the base tip: create the
-  issue branch there, named per the convention in step 2, with `git switch -c`
+- A freshly created worktree is checked out detached at the base tip: the
+  Developer creates the issue branch there as its first act in the
+  implementation step, named per the convention in step 2, with `git switch -c`
   before the first change.
 - For a requested follow-up to an existing solution, re-read the issue and locate
   its existing PR. Validate and reuse the issue branch/worktree under step 2; do
