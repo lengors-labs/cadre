@@ -224,8 +224,8 @@ array.
 
 Agents stay model-agnostic. Each `agents/*.md` declares a `tier`, which cadre
 owns and parses; it is not an OpenCode agent field and is never passed to the
-agent registry. The consuming repository maps tiers to `provider/model` or
-`provider/model#variant` values:
+agent registry. Tiers map to `provider/model` or `provider/model#variant`
+values, and the repository can declare that mapping in its plugin entry:
 
 ```jsonc
 {
@@ -262,8 +262,31 @@ non-reasoning option for `mechanical` and verify the effective setting rather
 than assuming a generic name works.
 
 An unmapped tier leaves `model` unset, so the agent inherits the parent
-session's model, and `setup` reports each unresolved tier. Cadre never guesses a
-model.
+session's model, and cadre warns per unmapped agent. At startup, cadre also
+logs every enabled agent's tier with its resolved model and the source that
+supplied it — including tiers that inherit — so an inheriting agent is
+visible without grepping per-agent warnings. Cadre never guesses a model.
+
+The mapping does not have to live in the repository. Which model to use
+depends on the developer's providers and budget, so cadre also reads two
+user-level sources, each a JSON object mapping tier names to the same
+`provider/model` or `provider/model#variant` values:
+
+- `CADRE_TIERS`, an environment variable holding the JSON object.
+- `~/.config/cadre/tiers.json`, honouring `$XDG_CONFIG_HOME` when it is set
+  and absolute; otherwise `$HOME/.config` is the fallback.
+
+Precedence is per tier: the repository's `options.tiers` first, then
+`CADRE_TIERS`, then the user file, and only then inheritance. The first
+source that defines a tier wins, so a repository can ship mappings for the
+tiers it names while a developer supplies user-level values for the rest.
+
+A malformed user-level source is contained: unparseable JSON, a value that is
+not an object, or any invalid tier name or model reference warns once naming
+the source and skips the whole source — the plugin still loads. An unset or
+empty `CADRE_TIERS`, or a missing file, is silently absent; an existing but
+unreadable file warns and is skipped. A malformed `options.tiers` still fails
+loudly: `setup` rejects, as before.
 
 A tier carries two requirements — capability and context:
 
