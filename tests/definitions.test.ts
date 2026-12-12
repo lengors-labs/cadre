@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -10,6 +10,7 @@ import {
   loadSkill,
   loadSkills,
   parseAgent,
+  readUserTiersFile,
   registerAgents,
   resolveAgentTiers,
   validateCadreAgent,
@@ -185,6 +186,229 @@ test("resolves tiers once and reports unmapped agents without choosing a model",
       ),
     /invalid tier/,
   );
+});
+
+/** @param {string} tier */
+const tierAgent = (tier: string) =>
+  parseAgent(
+    worker
+      .replace("model: example/model#high\n", "")
+      .replace("tier: review", `tier: ${tier}`),
+    `${tier}.md`,
+  );
+
+test("applies per-tier precedence options, environment, file, then inheritance", () => {
+  const agents = [
+    tierAgent("review"),
+    tierAgent("design"),
+    tierAgent("coding"),
+    tierAgent("writing"),
+  ];
+  const warnings: string[] = [];
+  const infos: string[] = [];
+  const resolved = resolveAgentTiers(
+    agents,
+    { tiers: { review: "example/from-options" } },
+    (message) => warnings.push(message),
+    {
+      environment: JSON.stringify({
+        review: "example/from-env",
+        design: "example/from-env",
+      }),
+      file: JSON.stringify({
+        design: "example/from-file",
+        coding: "example/from-file#max",
+      }),
+      info: (message) => infos.push(message),
+    },
+  );
+  assert.deepEqual(
+    resolved.map((agent) => agent.model?.id),
+    ["from-options", "from-env", "from-file", undefined],
+  );
+  assert.equal(resolved[2].model?.variant, "max");
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /agent writing has unmapped tier writing/);
+  assert.deepEqual(infos, [
+    "cadre: tier review -> example/from-options (options)",
+    "cadre: tier design -> example/from-env (environment)",
+    "cadre: tier coding -> example/from-file#max (file)",
+    "cadre: tier writing -> session model (inherited)",
+  ]);
+});
+
+test("treats an absent or empty CADRE_TIERS value as absent without warnings", () => {
+  for (const environment of [undefined, ""]) {
+    const warnings: string[] = [];
+    const resolved = resolveAgentTiers(
+      [tierAgent("review")],
+      undefined,
+      (message) => warnings.push(message),
+      { environment },
+    );
+    assert.equal(resolved[0].model, undefined);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /inheriting the session model/);
+  }
+});
+
+test("contains malformed user-level sources and keeps resolving the chain", () => {
+  const agent = tierAgent("review");
+  const cases: [string, { environment?: string; file?: string }, RegExp][] = [
+    ["invalid JSON", { environment: "{not json" }, /CADRE_TIERS: invalid JSON/],
+    [
+      "a JSON array",
+      { environment: "[]" },
+      /CADRE_TIERS: expected a JSON object/,
+    ],
+    [
+      "an invalid tier name",
+      { environment: '{"Review": "example/review"}' },
+      /CADRE_TIERS: invalid tier name Review/,
+    ],
+    [
+      "an invalid model",
+      { environment: '{"review": "invalid"}' },
+      /CADRE_TIERS: tier review: invalid model/,
+    ],
+    [
+      "one invalid entry discards the whole source",
+      { environment: '{"review": "example/review", "Bad": "example/bad"}' },
+      /CADRE_TIERS: invalid tier name Bad/,
+    ],
+    [
+      "a malformed file",
+      { file: "{oops" },
+      /the user tiers file: invalid JSON/,
+    ],
+  ];
+  for (const [name, chain, pattern] of cases) {
+    const warnings: string[] = [];
+    const resolved = resolveAgentTiers(
+      [agent],
+      undefined,
+      (message) => warnings.push(message),
+      chain,
+    );
+    assert.equal(resolved[0].model, undefined, name);
+    assert.equal(warnings.length, 2, name);
+    assert.equal(
+      warnings.filter((message) => /ignoring/.test(message)).length,
+      1,
+      name,
+    );
+    assert.match(warnings[0], pattern, name);
+    assert.match(warnings[1], /agent review has unmapped tier review/);
+  }
+  const warnings: string[] = [];
+  const resolved = resolveAgentTiers(
+    [agent],
+    undefined,
+    (message) => warnings.push(message),
+    {
+      environment: "not json",
+      file: JSON.stringify({ review: "example/kept" }),
+    },
+  );
+  assert.equal(resolved[0].model?.id, "kept");
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /CADRE_TIERS/);
+});
+
+test("keeps malformed plugin options failing loudly", () => {
+  const agent = tierAgent("review");
+  assert.throws(
+    () => resolveAgentTiers([agent], "options", () => {}),
+    /plugin options must be an object/,
+  );
+  assert.throws(
+    () => resolveAgentTiers([agent], { tiers: "review" }, () => {}),
+    /options\.tiers must be an object/,
+  );
+  assert.throws(
+    () =>
+      resolveAgentTiers(
+        [agent],
+        { tiers: { "Bad Tier": "example/review" } },
+        () => {},
+      ),
+    /invalid mapping for tier Bad Tier/,
+  );
+  assert.throws(
+    () =>
+      resolveAgentTiers(
+        [agent],
+        { tiers: { review: { providerID: "example", id: "review" } } },
+        () => {},
+      ),
+    /invalid mapping for tier review/,
+  );
+});
+
+test("reads the user tiers file from XDG_CONFIG_HOME or HOME and contains read failures", async () => {
+  const root = await mkdtemp(join(tmpdir(), "cadre-tiers-"));
+  const warnings: string[] = [];
+  const report = (message: string) => warnings.push(message);
+  assert.equal(
+    await readUserTiersFile(report, {
+      XDG_CONFIG_HOME: join(root, "absent"),
+      HOME: root,
+    }),
+    undefined,
+  );
+  assert.deepEqual(warnings, []);
+  await mkdir(join(root, "xdg", "cadre"), { recursive: true });
+  await writeFile(
+    join(root, "xdg", "cadre", "tiers.json"),
+    '{"review": "example/review"}',
+  );
+  await mkdir(join(root, "home", ".config", "cadre"), { recursive: true });
+  await writeFile(
+    join(root, "home", ".config", "cadre", "tiers.json"),
+    '{"coding": "example/coding"}',
+  );
+  assert.equal(
+    await readUserTiersFile(report, {
+      XDG_CONFIG_HOME: join(root, "xdg"),
+      HOME: join(root, "home"),
+    }),
+    '{"review": "example/review"}',
+  );
+  assert.equal(
+    await readUserTiersFile(report, {
+      XDG_CONFIG_HOME: "",
+      HOME: join(root, "home"),
+    }),
+    '{"coding": "example/coding"}',
+  );
+  assert.equal(
+    await readUserTiersFile(report, {
+      XDG_CONFIG_HOME: "relative-xdg",
+      HOME: join(root, "home"),
+    }),
+    '{"coding": "example/coding"}',
+  );
+  assert.equal(await readUserTiersFile(report, {}), undefined);
+  assert.deepEqual(warnings, []);
+  // root bypasses DAC, so the unreadable-file case only applies to others.
+  if (process.getuid?.() !== 0) {
+    const locked = join(root, "locked", "cadre");
+    await mkdir(locked, { recursive: true });
+    await writeFile(join(locked, "tiers.json"), '{"review": "example/review"}');
+    await chmod(join(locked, "tiers.json"), 0);
+    try {
+      assert.equal(
+        await readUserTiersFile(report, {
+          XDG_CONFIG_HOME: join(root, "locked"),
+        }),
+        undefined,
+      );
+      assert.equal(warnings.length, 1);
+      assert.match(warnings[0], /the user tiers file .*tiers\.json/);
+    } finally {
+      await chmod(join(locked, "tiers.json"), 0o644);
+    }
+  }
 });
 
 test("refuses agent collisions before changing the registry and skips disabled definitions", () => {
