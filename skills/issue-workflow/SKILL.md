@@ -84,9 +84,11 @@ Requires: repository-host read access and codebase access.
     delegating, so children inherit the worktree directory at spawn. The
     checkout is detached at the base tip: the implementation step creates the
     issue branch there. The name defaults to
-    `<owner>-<repo>-agent-<issue>-<suffix>`, where `<suffix>` is a short random
-    hash; it is a single path segment with no separators, so it stays unique
-    whether the root is shared across repositories or scoped to one.
+    `agent-<owner>-<repo>-<issue>-<suffix>`, where `<suffix>` is a short random
+    hash. The leading `agent-` prefix identifies agent-prepared workspaces to
+    deployments that key identity or policy on the worktree name; the name is
+    a single path segment with no separators, so it stays unique whether the
+    root is shared across repositories or scoped to one.
     `AGENTS.md` may override the name format, but the result must stay a single
     path segment with no separators, must not already exist under the resolved
     root, and, when the root is shared, must embed the repository identity and a
