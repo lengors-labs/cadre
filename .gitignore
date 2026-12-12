@@ -167,3 +167,7 @@ vite.config.ts.timestamp-*
 
 # Built Visual Studio Code Extensions
 *.vsix
+
+# .opencode/opencode.jsonc holds the user's personal OpenCode overrides for
+# this repository and is never committed.
+.opencode/opencode.jsonc
