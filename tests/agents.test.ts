@@ -155,6 +155,7 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     "pull_request_read",
     "list_repository_collaborators",
     "search_users",
+    "ui_get",
   ];
   assert.equal(manager.mode, "subagent");
   assert.equal(manager.tier, "mechanical");
@@ -237,6 +238,8 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     "guardrails, not a security",
     "Merging is instruction-only",
     "`expectedHeadSha`",
+    "Resolve milestone numbers through `ui_get`",
+    "return only the milestone name",
   ])
     assert.ok(manager.system?.includes(phrase), phrase);
 });
@@ -260,6 +263,7 @@ test("Orchestrator is the primary coordinator with a pinned delegation boundary"
   assert.ok(orchestrator.description);
   assert.deepEqual(orchestrator.permissions, [
     ...common,
+    rule("question", "*", "allow"),
     rule("skill", "issue-workflow", "allow"),
     rule("skill", "draft-issue", "allow"),
     rule("opencode_worktree_create", "*", "allow"),
@@ -312,8 +316,52 @@ test("Orchestrator is the primary coordinator with a pinned delegation boundary"
     "never attempt to invoke an agent outside this list",
     "Workspace preparation is yours alone",
     "never delegate workspace preparation or session\nmovement to a worker",
+    "You are the only agent that holds the",
+    "use it to surface questions to the user rather than guessing",
   ])
     assert.ok(orchestrator.system?.includes(phrase), phrase);
+});
+
+test("tools an agent's instructions depend on are allowed by name", async () => {
+  const agents = await loadAgents(join(process.cwd(), "agents"));
+  // The deny-all first rule removes any tool not later allowed by name from
+  // the model's schema: a missing grant is silent unreachability, not a
+  // denial. This table is curated, not parsed from the instructions: each
+  // entry names a tool an agent's instructions or procedures require.
+  const required: Record<string, string[]> = {
+    orchestrator: [
+      // The `issue-workflow` skill instructs the orchestrator to ask the
+      // user at several points; `question` is the only way to surface a form.
+      "question",
+      // The skill's workspace-preparation step names both tools.
+      "opencode_worktree_create",
+      "opencode_session_move",
+    ],
+    gitmanager: [
+      // `github_issue_write` takes a milestone number, and only `ui_get`
+      // with the `milestones` method returns one.
+      "github_ui_get",
+    ],
+  };
+  for (const [id, actions] of Object.entries(required)) {
+    const agent = agents.find((item) => item.id === id);
+    assert.ok(agent, `${id} must be in the shipped roster`);
+    for (const action of actions)
+      assert.ok(
+        agent.permissions.some(
+          (permission) =>
+            permission.action === action && permission.effect === "allow",
+        ),
+        `${id} must allow ${action} by name; its instructions depend on it`,
+      );
+  }
+  // Workers must not hold `question`: a headless ask blocks until
+  // interrupted, so ambiguity returns to the orchestrator instead.
+  for (const agent of agents.filter((item) => item.id !== "orchestrator"))
+    assert.ok(
+      !agent.permissions.some((permission) => permission.action === "question"),
+      `${agent.id} must not hold question`,
+    );
 });
 
 test("every shipped skill is granted by name to at least one agent", async () => {
