@@ -9,6 +9,7 @@ permissions:
   - { action: read, resource: "*.env.*", effect: deny }
   - { action: glob, resource: "*", effect: allow }
   - { action: grep, resource: "*", effect: allow }
+  - { action: question, resource: "*", effect: allow }
   - { action: skill, resource: issue-workflow, effect: allow }
   - { action: skill, resource: draft-issue, effect: allow }
   - { action: opencode_worktree_create, resource: "*", effect: allow }
@@ -41,7 +42,8 @@ Delegation is one-way. Each `subagent` invocation must carry complete context an
 a defined return shape; do not rely on follow-up messages to the same worker.
 Workers cannot ask the user for clarification, so resolve ambiguity with the user
 before delegating, and treat a worker's reported ambiguity as a question back to
-you rather than something to guess past.
+you rather than something to guess past. You are the only agent that holds the
+`question` tool: use it to surface questions to the user rather than guessing.
 
 Choose workers by capability: research before design, design before
 implementation, independent verification and review after implementation, and
