@@ -82,10 +82,18 @@ Requires: repository-host read access.
 
 - Search existing open issues, discussions, and pull requests (the template
   preamble asks for exactly this) for overlap.
-- The request is a concrete part of an existing open issue → draft it as a sub-issue (native GitHub sub-issue where enabled, otherwise a `Part of #<n>` reference plus link).
+- Separately, search for open umbrella issues (epics, release or milestone
+  trackers): this check is mandatory and independent of the overlap search.
+  When a related issue is found, check its parent too, since repositories
+  often apply a consistent parent convention.
+- The request is a concrete part of an existing open issue, or belongs under an
+  open umbrella → draft it as a sub-issue (native GitHub sub-issue where enabled, otherwise a `Part of #<n>` reference plus link).
 - It bundles independently deliverable concerns → propose a split and draft each part.
-- No meaningful overlap → one new standalone issue.
-- Present the classification and its rationale before creating anything; the user's decision wins.
+- No overlap and no umbrella parent → one new standalone issue.
+- Present the classification and its rationale before creating anything; the
+  rationale must name every candidate parent considered and why it was
+  accepted or rejected, so a missed umbrella becomes a recorded judgment
+  rather than an omission; the user's decision wins.
 - The native parent can only be set at creation, so the shape decision must
   precede creation.
 
@@ -104,9 +112,10 @@ Requires: codebase read/search access.
 Requires: repository-host read access.
 
 - Type and labels from the resolved form and the project's label scheme.
-- Milestone: the latest open milestone by default unless `AGENTS.md` or the user
-  specifies another. A new issue has no parent to mirror, hence the latest-open
-  default; leave unset and report it if the repository defines no milestones.
+- Milestone: mirror the parent issue's milestone if step 4 established one;
+  otherwise the latest open milestone by default unless `AGENTS.md` or the user
+  specifies another. Leave unset and report it if the repository defines no
+  milestones.
 - Priority and effort per the project's scheme where defined; otherwise propose
   values for the user to confirm, or leave unset if the project has no such
   concept.

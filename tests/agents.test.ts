@@ -7,7 +7,11 @@ import {
   resolveAgentTiers,
 } from "../src/definitions.js";
 
-const rule = (action: string, resource: string, effect: "allow" | "deny") => ({
+const rule = (
+  action: string,
+  resource: string,
+  effect: "allow" | "ask" | "deny",
+) => ({
   action,
   resource,
   effect,
@@ -183,6 +187,9 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     ...shell,
     rule("shell", "git push*--force*", "deny"),
     rule("shell", "git push* -f*", "deny"),
+    rule("shell", "git push*--force-with-lease*", "ask"),
+    rule("shell", "git push* +*", "deny"),
+    rule("shell", "git fetch*", "allow"),
     ...[...writes, ...reads].map((name) =>
       rule(`github_${name}`, "*", "allow"),
     ),
@@ -219,7 +226,11 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
   for (const phrase of [
     "codemode: false",
     "Never close issues",
-    "force-push",
+    "force-push form",
+    "Force-push is permitted only through `--force-with-lease`",
+    "explicit authorization for that specific branch",
+    "`git ls-remote` that the remote ref has not",
+    "`git fetch` is read-only",
     "auto-merge",
     "explicit author or committer",
     "non-noreply",

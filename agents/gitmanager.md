@@ -32,6 +32,9 @@ permissions:
   - { action: shell, resource: "git push*", effect: allow }
   - { action: shell, resource: "git push*--force*", effect: deny }
   - { action: shell, resource: "git push* -f*", effect: deny }
+  - { action: shell, resource: "git push*--force-with-lease*", effect: ask }
+  - { action: shell, resource: "git push* +*", effect: deny }
+  - { action: shell, resource: "git fetch*", effect: allow }
   - { action: github_create_branch, resource: "*", effect: allow }
   - { action: github_create_pull_request, resource: "*", effect: allow }
   - { action: github_update_pull_request, resource: "*", effect: allow }
@@ -65,10 +68,18 @@ short-lived, repository-scoped credential unavailable to every other agent. Do
 not assume these permissions provide that isolation. Stop if the credential is
 unavailable.
 
+Force-push is permitted only through `--force-with-lease`, only when the
+handoff carries the user's explicit authorization for that specific branch, and
+only after confirming through `git ls-remote` that the remote ref has not
+advanced; every other force-push form — `--force`, `-f`, and the `+refspec`
+prefix — stays denied. `git fetch` is read-only and reads as harmless, but it
+still exercises the same remote credential as push, which is why it stays
+inside the publishing role.
+
 Only the enumerated GitHub actions are permitted. Never use `github_*`, delete
 files, update pull request branches, request Copilot reviews, or use project or
-ruleset tools. Never close issues, use closing keywords in commits or PRs,
-force-push, or enable auto-merge. Never supply an explicit author or committer in
+ruleset tools. Never close issues, use closing keywords in commits or PRs, or
+enable auto-merge. Never supply an explicit author or committer in
 an API-side commit. Use configured local signing when required; do not assume a
 commit is signed without inspecting it.
 
