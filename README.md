@@ -80,7 +80,7 @@ are subagents that a caller invokes.
 
 | Agent        | Mode     | Holds                                                                                                | Why the boundary                                                                                                   |
 | :----------- | :------- | :--------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
-| Orchestrator | primary  | `read`, `glob`, `grep`, `issue-workflow`, `draft-issue`; `subagent` pinned to the seven workers      | No `edit`, no `shell`, no remote write. Its reach is delegation, so the pinned list is the real blast radius.      |
+| Orchestrator | primary  | `read`, `glob`, `grep`, `question`, `issue-workflow`, `draft-issue`; `subagent` pinned to the seven workers | No `edit`, no `shell`, no remote write. Its reach is delegation, so the pinned list is the real blast radius.      |
 | Architect    | subagent | `read`, `glob`, `grep`                                                                               | No web tools: it consumes the researcher's brief, so one source cannot be read two ways. No `shell` and no `edit`. |
 | Researcher   | subagent | `read`, `glob`, `grep`, `webfetch`, `websearch`; eight enumerated read-only GitHub tools             | The only read-only agent with web access, and it has no `shell`: cluster inspection goes through Verifier.         |
 | Developer    | subagent | `read`, `edit`, `glob`, `grep`, `webfetch`, `websearch`, guarded `shell`; Verifier as its only child | The only agent with both `edit` and `shell`. No GitHub MCP: publication belongs to GitManager.                     |
@@ -92,6 +92,13 @@ are subagents that a caller invokes.
 Every definition begins with a deny-all rule, then allows only the capabilities
 listed. Reads of `*.env` and `*.env.*` are denied for all agents; Developer,
 Verifier and DocWriter also deny `external_directory`.
+
+The deny-all first rule is the silent-failure mode: it removes any tool or
+action not later allowed by name from the model's schema, so a missing grant
+removes the tool silently and is not a denial — invisible in review until the
+agent simply will not act. Any tool an agent's instructions depend on must be
+allowed by name; the test suite enforces a curated set of recorded tool
+dependencies.
 
 Skills are granted per agent by name, never with a wildcard: a
 `{ action: skill, resource: <id>, effect: allow }` rule. The grant is
@@ -113,9 +120,10 @@ Only GitManager touches the remote. It stages, commits and pushes through local
 Git with a repository-scoped credential, and it uses the GitHub MCP server for
 issue and pull-request operations. Both halves are enumerated: six write tools
 (`create_branch`, `create_pull_request`, `update_pull_request`,
-`merge_pull_request`, `add_issue_comment`, `issue_write`) and seven read tools.
-It has no wildcard MCP rule, no `delete_file`, no `update_pull_request_branch`,
-and no project or ruleset tools.
+`merge_pull_request`, `add_issue_comment`, `issue_write`) and eight read tools,
+the last being the read-only `ui_get` metadata tool that resolves milestone
+numbers. It has no wildcard MCP rule, no `delete_file`, no
+`update_pull_request_branch`, and no project or ruleset tools.
 
 Every other agent denies `git push`, and none holds a GitHub write tool. That
 denial is a guardrail, not a boundary — Developer and Verifier hold a broad
