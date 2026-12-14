@@ -16,6 +16,8 @@ agents for the session. The package contains:
   request rather than a prompt copied between machines.
 - `skills/issue-workflow/SKILL.md` — the issue-to-PR procedure, runnable by the
   publishing agent or by a human.
+- `skills/draft-issue/SKILL.md` — the request-to-issue procedure, runnable by
+  the orchestrator or by a human.
 - `src/index.js` — the entrypoint exported from `package.json` (`exports["."]`).
 
 The package is deliberately model-agnostic: each agent declares a `tier`, and
@@ -118,11 +120,11 @@ delegation, and do not assume it works.
 
 Only GitManager touches the remote. It stages, commits and pushes through local
 Git with a repository-scoped credential, and it uses the GitHub MCP server for
-issue and pull-request operations. Both halves are enumerated: six write tools
+issue and pull-request operations. Both halves are enumerated: seven write tools
 (`create_branch`, `create_pull_request`, `update_pull_request`,
-`merge_pull_request`, `add_issue_comment`, `issue_write`) and eight read tools,
-the last being the read-only `ui_get` metadata tool that resolves milestone
-numbers. It has no wildcard MCP rule, no `delete_file`, no
+`merge_pull_request`, `add_issue_comment`, `issue_write`, `sub_issue_write`) and
+eight read tools, the last being the read-only `ui_get` metadata tool that
+resolves milestone numbers. It has no wildcard MCP rule, no `delete_file`, no
 `update_pull_request_branch`, and no project or ruleset tools.
 
 Every other agent denies `git push`, and none holds a GitHub write tool. That

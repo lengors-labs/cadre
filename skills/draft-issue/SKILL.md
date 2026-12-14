@@ -94,8 +94,10 @@ Requires: repository-host read access.
   rationale must name every candidate parent considered and why it was
   accepted or rejected, so a missed umbrella becomes a recorded judgment
   rather than an omission; the user's decision wins.
-- The native parent can only be set at creation, so the shape decision must
-  precede creation.
+- A new issue is created with its native parent through `issue_write`'s
+  `parent_issue_number`, so the shape decision must precede creation; an
+  existing issue can be attached to a parent afterwards through
+  `sub_issue_write` (see the capability note below).
 
 ## 5. Preliminary investigation (default)
 
@@ -154,9 +156,13 @@ Requires: repository-host read/write access.
 
 ## Sub-issue capability note
 
-The current GitHub MCP surface can read sub-issue relationships (`issue_read` →
-`get_sub_issues` / `get_parent`) but cannot create or remove them: `issue_write`'s
-`parent_issue_number` applies only at issue creation, and no add/remove sub-issue
-operation exists. Until that capability exists, fall back to the `Part of #<n>`
-body reference. Because the native parent can only be set at creation, the shape
-decision (step 4) must precede creation (step 7).
+The GitHub MCP surface reads sub-issue relationships (`issue_read` →
+`get_sub_issues` / `get_parent`) and also writes them:
+
+- Create a new issue with a native parent: `issue_write`'s `parent_issue_number`.
+- Attach an existing issue under a parent: `sub_issue_write` with `method: add`;
+  `remove` detaches it and `replace_parent` moves it to a new parent.
+- `sub_issue_id` is the child's numeric database id returned by `issue_read`
+  (`id`), not its issue number.
+- When sub-issues are disabled or the tool is unavailable, fall back to the
+  `Part of #<n>` body reference.
