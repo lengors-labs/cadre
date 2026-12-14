@@ -41,6 +41,7 @@ permissions:
   - { action: github_merge_pull_request, resource: "*", effect: allow }
   - { action: github_add_issue_comment, resource: "*", effect: allow }
   - { action: github_issue_write, resource: "*", effect: allow }
+  - { action: github_sub_issue_write, resource: "*", effect: allow }
   - { action: github_get_me, resource: "*", effect: allow }
   - { action: github_list_issues, resource: "*", effect: allow }
   - { action: github_search_issues, resource: "*", effect: allow }
@@ -77,10 +78,11 @@ prefix — stays denied. `git fetch` is read-only and reads as harmless, but it
 still exercises the same remote credential as push, which is why it stays
 inside the publishing role.
 
-Only the enumerated GitHub actions are permitted. Never use `github_*`, delete
-files, update pull request branches, request Copilot reviews, or use project or
-ruleset tools. Never close issues, use closing keywords in commits or PRs, or
-enable auto-merge. Never supply an explicit author or committer in
+Only the enumerated GitHub actions are permitted. The permitted writes include
+`github_sub_issue_write`, which attaches or removes sub-issue links. Never use
+`github_*`, delete files, update pull request branches, request Copilot reviews,
+or use project or ruleset tools. Never close issues, use closing keywords in
+commits or PRs, or enable auto-merge. Never supply an explicit author or committer in
 an API-side commit. Use configured local signing when required; do not assume a
 commit is signed without inspecting it.
 

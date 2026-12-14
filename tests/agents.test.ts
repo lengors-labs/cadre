@@ -146,6 +146,7 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     "merge_pull_request",
     "add_issue_comment",
     "issue_write",
+    "sub_issue_write",
   ];
   const reads = [
     "get_me",
@@ -240,6 +241,7 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     "`expectedHeadSha`",
     "Resolve milestone numbers through `ui_get`",
     "return only the milestone name",
+    "attaches or removes sub-issue links",
   ])
     assert.ok(manager.system?.includes(phrase), phrase);
 });
@@ -341,6 +343,10 @@ test("tools an agent's instructions depend on are allowed by name", async () => 
       // `github_issue_write` takes a milestone number, and only `ui_get`
       // with the `milestones` method returns one.
       "github_ui_get",
+      // The `draft-issue` skill's native sub-issue path attaches or removes
+      // sub-issue links through `sub_issue_write`; `issue_read` returns the
+      // child's numeric database id.
+      "github_sub_issue_write",
     ],
   };
   for (const [id, actions] of Object.entries(required)) {
