@@ -47,3 +47,25 @@ test("draft-issue uses the latest open milestone and never infers an assignee", 
   ])
     assert.ok(skill.includes(requirement), requirement);
 });
+
+test("draft-issue uses the native sub-issue path and keeps the body fallback", async () => {
+  const skill = await readFile("skills/draft-issue/SKILL.md", "utf8");
+  for (const requirement of [
+    "`parent_issue_number`",
+    "`sub_issue_write`",
+    "`method: add`",
+    "`remove` detaches it",
+    "`replace_parent` moves it",
+    "numeric database id",
+    "not its issue number",
+    "fall back to the",
+    "`Part of #<n>` body reference",
+  ])
+    assert.ok(skill.includes(requirement), requirement);
+  for (const stale of [
+    "cannot create or remove them",
+    "no add/remove sub-issue",
+    "native parent can only be set at creation",
+  ])
+    assert.ok(!skill.includes(stale), stale);
+});
