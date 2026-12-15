@@ -12,8 +12,16 @@ on:
   workflow_dispatch:
 
 jobs:
+  validate:
+    # The reusable workflow runs the same checks as pull requests before any
+    # automatic release or manually dispatched preview can publish.
+    uses: ./.github/workflows/validate.yml
+    permissions:
+      contents: read
+
   publish-new-version:
     name: Publish new version
+    needs: validate
     runs-on: ubuntu-latest
     environment: publisher
     # A dispatch is only meaningful on a topic branch; without this guard the
@@ -44,25 +52,14 @@ jobs:
       # semantic-release pushes a lightweight tag and a git note, neither of which is
       # signed, so no signing key is imported. The only commit this job writes is the
       # note, and it is attributed to the app that actually performed the release.
+      # The lookup runs in .github/scripts/resolve-app-identity.sh, authenticated
+      # with the app token this job already holds.
       - name: Resolve app identity
         id: app-identity
         env:
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: |
-          set -euo pipefail
-          resp=$(curl -fsSL \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/users/${APP_SLUG}%5Bbot%5D") \
-            || { echo "::error::No bot user for app slug '${APP_SLUG}'"; exit 1; }
-          id=$(printf '%s' "$resp" \
-            | grep -o '"id"[[:space:]]*:[[:space:]]*[0-9]\+' \
-            | head -n1 | grep -o '[0-9]\+$') || true
-          if [ -z "${id:-}" ]; then
-            echo "::error::Could not parse the bot id for app slug '${APP_SLUG}'"
-            exit 1
-          fi
-          echo "name=${APP_SLUG}[bot]" >> "$GITHUB_OUTPUT"
-          echo "email=${id}+${APP_SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: ./.github/scripts/resolve-app-identity.sh
 
       - name: Publish version
         uses: cycjimmy/semantic-release-action@v4
