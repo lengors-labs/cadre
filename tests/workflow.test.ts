@@ -133,3 +133,53 @@ test("the publish workflow scrubs the App token from the checkout", async () => 
   ])
     assert.ok(script.includes(requirement), requirement);
 });
+
+test("the topic preview workflow is dispatch-only and guarded to topic branches", async () => {
+  const workflow = await readFile(
+    ".github/workflows/publish-topic-preview.yml",
+    "utf8",
+  );
+  for (const requirement of [
+    "workflow_dispatch:",
+    "github.event_name != 'workflow_dispatch' ||",
+    "startsWith(github.ref_name, 'feat/') ||",
+    "startsWith(github.ref_name, 'bug/') ||",
+    "startsWith(github.ref_name, 'chore/')",
+    "environment: publisher-topic",
+    "needs: validate",
+    "uses: ./.github/workflows/validate.yml",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+  for (const removed of [
+    "push:",
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "app-identity",
+    "resolve-app-identity",
+  ])
+    assert.ok(!workflow.includes(removed), removed);
+});
+
+test("the topic preview workflow mirrors the hardened publish wiring", async () => {
+  const workflow = await readFile(
+    ".github/workflows/publish-topic-preview.yml",
+    "utf8",
+  );
+  for (const requirement of [
+    "actions/create-github-app-token@v1",
+    "secrets.GH_APP_ID",
+    "secrets.GH_PRIVATE_KEY",
+    "id: checkout",
+    "persist-credentials: false",
+    "cycjimmy/semantic-release-action@v4",
+    "semantic-release-gitmoji",
+    "GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}",
+    "Remove the token from the checkout",
+    "if: always() && steps.checkout.outcome == 'success'",
+    "TOKEN: ${{ steps.app-token.outputs.token }}",
+    "run: bash .github/scripts/remove-checkout-token.sh",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+});
