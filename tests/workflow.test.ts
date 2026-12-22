@@ -183,3 +183,60 @@ test("the topic preview workflow mirrors the hardened publish wiring", async () 
   ])
     assert.ok(workflow.includes(requirement), requirement);
 });
+
+test("the rc-merge workflow fires only on merged pull requests into rc", async () => {
+  const workflow = await readFile(
+    ".github/workflows/close-issues-on-rc-merge.yml",
+    "utf8",
+  );
+  for (const requirement of [
+    "pull_request:",
+    "types:",
+    "- closed",
+    "branches:",
+    "- rc",
+    "github.event.pull_request.merged == true",
+    "issues: write",
+    "pull-requests: read",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+  assert.ok(
+    !workflow.includes("pull_request_target"),
+    "no pull_request_target",
+  );
+});
+
+test("the rc-merge workflow closes sidebar-linked issues through GraphQL", async () => {
+  const workflow = await readFile(
+    ".github/workflows/close-issues-on-rc-merge.yml",
+    "utf8",
+  );
+  for (const requirement of [
+    "actions/github-script@v7",
+    "closingIssuesReferences",
+    "userLinkedOnly: true",
+    "github.graphql",
+    "github.rest.issues.update",
+    'state: "closed"',
+    'state_reason: "completed"',
+    'issue.state !== "OPEN"',
+    "nameWithOwner",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+});
+
+test("the rc-merge workflow documents the rc auto-close gap and the CI-vs-agent boundary", async () => {
+  const workflow = await readFile(
+    ".github/workflows/close-issues-on-rc-merge.yml",
+    "utf8",
+  );
+  for (const requirement of [
+    "auto-closes",
+    "DEFAULT branch",
+    "not the default branch",
+    "CI automation, not agent activity",
+    "binds the AGENTS",
+    "do not contradict",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+});
