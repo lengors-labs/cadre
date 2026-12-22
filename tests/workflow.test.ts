@@ -82,3 +82,54 @@ test("opencode.jsonc carries the plugin declaration and no worktree directory", 
   assert.ok(config.includes('"plugins"'), "plugin declaration present");
   assert.ok(!config.includes("worktree.directory"), "no worktree.directory");
 });
+
+test("the publish workflow is push-only and keeps the validate gate", async () => {
+  const workflow = await readFile(
+    ".github/workflows/publish-new-version.yml",
+    "utf8",
+  );
+  for (const requirement of [
+    "push:\n    branches:\n      - main\n      - rc",
+    "needs: validate",
+    "environment: publisher",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+  for (const removed of [
+    "workflow_dispatch",
+    "startsWith(github.ref_name",
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "app-identity",
+    "resolve-app-identity",
+  ])
+    assert.ok(!workflow.includes(removed), removed);
+});
+
+test("the publish workflow scrubs the App token from the checkout", async () => {
+  const workflow = await readFile(
+    ".github/workflows/publish-new-version.yml",
+    "utf8",
+  );
+  for (const requirement of [
+    "id: checkout",
+    "Remove the token from the checkout",
+    "if: always() && steps.checkout.outcome == 'success'",
+    "TOKEN: ${{ steps.app-token.outputs.token }}",
+    "run: bash .github/scripts/remove-checkout-token.sh",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+  const script = await readFile(
+    ".github/scripts/remove-checkout-token.sh",
+    "utf8",
+  );
+  for (const requirement of [
+    "set -euo pipefail",
+    "x-access-token:${TOKEN}@",
+    "git remote set-url origin",
+    "FETCH_HEAD",
+    "The App token is still present in the checkout",
+  ])
+    assert.ok(script.includes(requirement), requirement);
+});
