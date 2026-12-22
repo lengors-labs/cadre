@@ -1,0 +1,107 @@
+---
+name: Close issues linked to merged rc pull requests
+
+# GitHub only auto-closes issues linked through a pull request's Development
+# sidebar when that pull request merges into the repository's DEFAULT branch
+# (`main`). `rc` is not the default branch, so a merge into `rc` leaves those
+# linked issues open. This workflow closes them explicitly on an rc merge, so
+# issue state stays in step with work landed on `rc` instead of waiting for
+# promotion to `main`.
+#
+# This workflow is CI automation, not agent activity. The AGENTS.md rule
+# "Never close issues manually; leave issue state to the user" binds the AGENTS,
+# not CI automation, so the automation and the agent rule do not contradict.
+# Closing issues that a merged pull request explicitly links is exactly what
+# GitHub itself does on a default-branch merge.
+
+on:
+  # `branches` matches the pull request's BASE branch, so this fires only for
+  # pull requests targeting `rc`. The `closed` type covers merges and plain
+  # closes alike; the job's `merged` gate below restricts it to merges.
+  pull_request:
+    types:
+      - closed
+    branches:
+      - rc
+
+permissions:
+  issues: write # close issues (write implies read)
+  pull-requests: read # read PR data / GraphQL closing references
+
+jobs:
+  close-linked-issues:
+    name: Close issues linked to the merged pull request
+    runs-on: ubuntu-latest
+    # Act only on merged pull requests: a pull request closed without merging
+    # leaves its linked issues open. `github.event.pull_request.merged` is true
+    # only for merged pull requests.
+    if: github.event.pull_request.merged == true
+    steps:
+      - name: Close issues linked to the merged pull request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // `actions/github-script` authenticates with `github.token`, which
+            // the permissions block scopes to `issues: write` and
+            // `pull-requests: read` for this repository.
+            const prNumber = context.payload.pull_request.number;
+
+            // REST has no linked-issues endpoint, so the Development sidebar
+            // links are read through GraphQL. `userLinkedOnly: true` restricts
+            // the result to issues linked manually via the sidebar, not issues
+            // referenced by auto-close keywords.
+            const query = `
+              query($owner: String!, $name: String!, $number: Int!) {
+                repository(owner: $owner, name: $name) {
+                  pullRequest(number: $number) {
+                    closingIssuesReferences(first: 50, userLinkedOnly: true) {
+                      nodes { number state repository { nameWithOwner } }
+                    }
+                  }
+                }
+              }
+            `;
+
+            const data = await github.graphql(query, {
+              owner: context.repo.owner,
+              name: context.repo.repo,
+              number: prNumber,
+            });
+
+            const pullRequest = data.repository.pullRequest;
+            if (!pullRequest) {
+              core.info(`Pull request #${prNumber} not found; nothing to do.`);
+              return;
+            }
+
+            const repoName = `${context.repo.owner}/${context.repo.repo}`;
+            const linked = pullRequest.closingIssuesReferences.nodes;
+
+            let closed = 0;
+            for (const issue of linked) {
+              // Close only OPEN issues linked in this repository. Skip issues
+              // that are already closed and issues owned by another repository.
+              if (issue.state !== "OPEN") {
+                core.info(`Issue #${issue.number} is already ${issue.state}; skipping.`);
+                continue;
+              }
+              if (issue.repository.nameWithOwner !== repoName) {
+                core.info(
+                  `Issue #${issue.number} lives in ${issue.repository.nameWithOwner}; skipping.`,
+                );
+                continue;
+              }
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                state: "closed",
+                state_reason: "completed",
+              });
+              core.info(`Closed issue #${issue.number}.`);
+              closed += 1;
+            }
+
+            if (closed === 0) {
+              core.info("No open, same-repository issues linked; nothing to close.");
+            }
