@@ -120,12 +120,13 @@ delegation, and do not assume it works.
 
 Only GitManager touches the remote. It stages, commits and pushes through local
 Git with a repository-scoped credential, and it uses the GitHub MCP server for
-issue and pull-request operations. Both halves are enumerated: seven write tools
+issue and pull-request operations. Both halves are enumerated: eight write tools
 (`create_branch`, `create_pull_request`, `update_pull_request`,
-`merge_pull_request`, `add_issue_comment`, `issue_write`, `sub_issue_write`) and
-eight read tools, the last being the read-only `ui_get` metadata tool that
-resolves milestone numbers. It has no wildcard MCP rule, no `delete_file`, no
-`update_pull_request_branch`, and no project or ruleset tools.
+`merge_pull_request`, `add_issue_comment`, `issue_write`, `sub_issue_write`,
+`actions_run_trigger`) and ten read tools, the read-only `ui_get` metadata
+tool that resolves milestone numbers, plus the `actions_list` and `actions_get`
+pair that inspects workflow runs. It has no wildcard MCP rule, no `delete_file`,
+no `update_pull_request_branch`, and no project or ruleset tools.
 
 Every other agent denies `git push`, and none holds a GitHub write tool. That
 denial is a guardrail, not a boundary — Developer and Verifier hold a broad
