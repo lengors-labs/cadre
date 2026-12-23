@@ -30,8 +30,9 @@ shortcuts to validate and reuse, not reasons to skip safety checks.
   inspect branches, repository guidance, and PRs; codebase read/search and file
   write access to implement; command execution and codebase read/search to
   verify and use local Git; GitHub write access through Git's configured remote
-  credentials to publish; and repository-host write access to update issue task
-  lists and open/update the PR.
+  credentials to publish; repository-host write access to update issue task
+  lists and open/update the PR; and a GitHub Actions dispatch capability to
+  trigger a preview/release dispatch when appropriate.
 - For agent execution, the Git remote credential must be available only to the
   designated publishing role. A human running the skill uses their own configured
   local Git credential.
@@ -292,12 +293,33 @@ Requires: repository-host read/write access.
   auto-merge disabled and report the reason; do not substitute an immediate merge
   or another transport. If an API call fails, stop and report the error.
 
-## 7. Report the outcome
+## 7. Trigger a dispatch release
+
+Requires: repository-host read/write access and a GitHub Actions dispatch
+capability — the workflow-dispatch trigger, exposed by the repository's GitHub
+MCP server and permitted for the publishing role.
+
+- After the pull request is open, trigger a preview/release dispatch only when
+  appropriate: the user asks for one, or the repository's conventions clearly
+  call for one. When it is ambiguous whether a dispatch is wanted, ask rather
+  than guess.
+- Dispatch on the validated topic branch against the workflow that owns
+  `workflow_dispatch` — after the workflow split, the topic-preview workflow,
+  `publish-topic-preview.yml`, not the push-only release workflow. Only topic
+  branches are meaningful: `feat/`, `bug/`, and `chore/`; `main` and `rc`
+  release on push.
+- Confirm the dispatched run started; when the dispatch capability can list or
+  read runs, record the run for the outcome report.
+- If a dispatch was appropriate but the capability is unavailable, report the
+  blocker rather than silently skipping the dispatch.
+
+## 8. Report the outcome
 
 Report the issue and PR URLs, branch, worktree, checks and results (including
 checks not run), labels, milestone or any mismatch, assignee, reviewer requested
-or why none was requested, and auto-merge status or why it was not enabled. Report
-whether all task-list items are complete or give the remaining count and list,
+or why none was requested, auto-merge status or why it was not enabled, and
+dispatch status or why no dispatch was triggered. Report whether all
+task-list items are complete or give the remaining count and list,
 plus any blockers or incomplete publication/PR configuration.
 Leave the worktree in place for follow-up; remove it only when explicitly
 requested and permitted by `AGENTS.md`.
