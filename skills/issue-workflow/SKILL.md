@@ -30,8 +30,9 @@ shortcuts to validate and reuse, not reasons to skip safety checks.
   inspect branches, repository guidance, and PRs; codebase read/search and file
   write access to implement; command execution and codebase read/search to
   verify and use local Git; GitHub write access through Git's configured remote
-  credentials to publish; repository-host write access to update issue task
-  lists and open/update the PR; and a GitHub Actions dispatch capability to
+  credentials to publish; repository-host write access to update the picked-up
+  issue's planning status and assignees, update issue task lists, and open/update
+  the PR; and a GitHub Actions dispatch capability to
   trigger a preview/release dispatch when appropriate.
 - For agent execution, the Git remote credential must be available only to the
   designated publishing role. A human running the skill uses their own configured
@@ -74,7 +75,7 @@ Requires: repository-host read access and codebase access.
   agent — which performs it itself. Never delegate workspace preparation or
   session movement to any worker; branch creation is not a delegable
   preparation task: the implementing Developer creates the issue branch as its
-  first act in step 3.
+  first act in step 4.
 - Otherwise, continue in the current workspace only if it is demonstrably the
   correct isolated issue workspace. If not, create the required workspace from
   the up-to-date resolved base, following `AGENTS.md` (including any further
@@ -110,7 +111,29 @@ Requires: repository-host read access and codebase access.
   title, replace runs of spaces with hyphens, remove characters other than ASCII
   letters, digits, and hyphens, and strip leading/trailing hyphens.
 
-## 3. Implement
+## 3. Update the picked-up issue
+
+Requires: repository-host read/write access and a GitHub identity capability to
+resolve the acting account, exposed by the repository's GitHub MCP server and
+permitted for the publishing role.
+
+- The pickup update belongs to the publishing role, which performs it itself.
+  The orchestrator performs no remote writes and delegates this step to that
+  role rather than performing it.
+- After the isolated workspace is prepared, update the picked-up issue's metadata
+  before implementation begins.
+- Set the planning status to "In progress" through the issue-status update
+  capability. Setting status is metadata, not a closure: the issue stays open.
+- Resolve the acting account through the identity capability. The
+  issue-update operation replaces the assignee set rather than appending to it,
+  so read the current assignees first and write the union of the existing set
+  and the acting account, keeping every assignee already there. Skip the write
+  when the acting account is already among the assignees.
+- After writing, re-read and verify the planning status and the full assignee
+  set: every pre-existing assignee is still present and the acting account is
+  included. Report the result and any mismatch rather than rewriting blindly.
+
+## 4. Implement
 
 Requires: codebase read/search and file write access.
 
@@ -137,7 +160,7 @@ Requires: codebase read/search and file write access.
 - If the issue has a task list, preserve its text and order. Do not mark work
   complete before it is implemented, verified, and committed.
 
-## 4. Verify
+## 5. Verify
 
 Requires: command execution and codebase read/search.
 
@@ -165,7 +188,7 @@ any other issue-body change, including adding requirements or changing acceptanc
 criteria, and apply it only after the user approves that specific edit. Then
 re-read and verify the result. Never mark incomplete or uncertain tasks complete.
 
-## 5. Commit and push
+## 6. Commit and push
 
 Requires: command execution and local Git access. The GitHub credential needed
 for push must be configured for the repository's remote and kept inaccessible
@@ -233,7 +256,7 @@ to agents that do not perform publishing.
   does not repair the index or set intended executable modes; never change it
   globally as a workaround.
 
-## 6. Open the pull request
+## 7. Open the pull request
 
 Requires: repository-host read/write access.
 
@@ -293,7 +316,7 @@ Requires: repository-host read/write access.
   auto-merge disabled and report the reason; do not substitute an immediate merge
   or another transport. If an API call fails, stop and report the error.
 
-## 7. Trigger a dispatch release
+## 8. Trigger a dispatch release
 
 Requires: repository-host read/write access and a GitHub Actions dispatch
 capability — the workflow-dispatch trigger, exposed by the repository's GitHub
@@ -313,11 +336,12 @@ MCP server and permitted for the publishing role.
 - If a dispatch was appropriate but the capability is unavailable, report the
   blocker rather than silently skipping the dispatch.
 
-## 8. Report the outcome
+## 9. Report the outcome
 
 Report the issue and PR URLs, branch, worktree, checks and results (including
 checks not run), labels, milestone or any mismatch, assignee, reviewer requested
-or why none was requested, auto-merge status or why it was not enabled, and
+or why none was requested, auto-merge status or why it was not enabled, the
+issue's planning status and assignees or why the pickup update was skipped, and
 dispatch status or why no dispatch was triggered. Report whether all
 task-list items are complete or give the remaining count and list,
 plus any blockers or incomplete publication/PR configuration.
