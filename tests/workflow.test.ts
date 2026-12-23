@@ -77,6 +77,29 @@ test("workspace preparation is owned by the orchestrator and never delegated", a
     assert.ok(workflow.includes(requirement), requirement);
 });
 
+test("the dispatch-trigger step is gated and points at the post-split dispatch owner", async () => {
+  const workflow = await readFile("skills/issue-workflow/SKILL.md", "utf8");
+  for (const requirement of [
+    "## 7. Trigger a dispatch release",
+    "Requires: repository-host read/write access and a GitHub Actions dispatch\ncapability — the workflow-dispatch trigger",
+    "permitted for the publishing role",
+    "a GitHub Actions dispatch capability to\n  trigger a preview/release dispatch when appropriate",
+    "trigger a preview/release dispatch only when\n  appropriate",
+    "When it is ambiguous whether a dispatch is wanted, ask rather\n  than guess",
+    "Dispatch on the validated topic branch against the workflow that owns\n  `workflow_dispatch`",
+    "the topic-preview workflow,\n  `publish-topic-preview.yml`, not the push-only release workflow",
+    "Only topic\n  branches are meaningful: `feat/`, `bug/`, and `chore/`",
+    "`main` and `rc`\n  release on push",
+    "Confirm the dispatched run started",
+    "report the\n  blocker rather than silently skipping the dispatch",
+    "## 8. Report the outcome",
+    "dispatch status or why no dispatch was triggered",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+  assert.ok(!workflow.includes("## 7. Report the outcome"));
+  assert.ok(!workflow.includes("and repository-host write access"));
+});
+
 test("opencode.jsonc carries the plugin declaration and no worktree directory", async () => {
   const config = await readFile("opencode.jsonc", "utf8");
   assert.ok(config.includes('"plugins"'), "plugin declaration present");
