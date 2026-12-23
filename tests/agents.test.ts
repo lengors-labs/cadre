@@ -147,6 +147,7 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     "add_issue_comment",
     "issue_write",
     "sub_issue_write",
+    "update_issue_status",
     "actions_run_trigger",
   ];
   const reads = [
@@ -359,6 +360,10 @@ test("tools an agent's instructions depend on are allowed by name", async () => 
       "github_actions_run_trigger",
       "github_actions_list",
       "github_actions_get",
+      // Planning status is built-in, so `issue_fields` cannot reach it: the
+      // prose changes an existing issue's status through `update_issue_status`.
+      // Reachable only when the deployment exposes the tool.
+      "github_update_issue_status",
     ],
   };
   for (const [id, actions] of Object.entries(required)) {
