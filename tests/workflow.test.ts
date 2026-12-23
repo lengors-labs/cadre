@@ -71,16 +71,46 @@ test("workspace preparation is owned by the orchestrator and never delegated", a
     "Never delegate workspace preparation or",
     "session movement to any worker; branch creation is not a delegable",
     "preparation task: the implementing Developer creates the issue branch as its",
-    "first act in step 3.",
+    "first act in step 4.",
     "Developer creates the issue branch there as its first act in the",
   ])
     assert.ok(workflow.includes(requirement), requirement);
 });
 
+test("the pickup-update step sets In progress and unions the assignees", async () => {
+  const workflow = await readFile("skills/issue-workflow/SKILL.md", "utf8");
+  for (const requirement of [
+    "## 3. Update the picked-up issue",
+    "Requires: repository-host read/write access and a GitHub identity capability to\nresolve the acting account, exposed by the repository's GitHub MCP server and\npermitted for the publishing role",
+    "The pickup update belongs to the publishing role, which performs it itself.\n  The orchestrator performs no remote writes and delegates this step to that\n  role rather than performing it",
+    "After the isolated workspace is prepared, update the picked-up issue's metadata\n  before implementation begins",
+    'Set the planning status to "In progress" through the issue-status update\n  capability. Setting status is metadata, not a closure: the issue stays open',
+    "Resolve the acting account through the identity capability",
+    "issue-update operation replaces the assignee set rather than appending to it",
+    "read the current assignees first and write the union of the existing set\n  and the acting account, keeping every assignee already there",
+    "Skip the write\n  when the acting account is already among the assignees",
+    "After writing, re-read and verify the planning status and the full assignee\n  set: every pre-existing assignee is still present and the acting account is\n  included",
+    "Report the result and any mismatch rather than rewriting blindly",
+    "repository-host write access to update the picked-up\n  issue's planning status and assignees, update issue task lists, and open/update\n  the PR",
+    "issue's planning status and assignees or why the pickup update was skipped",
+    "## 4. Implement",
+    "## 5. Verify",
+    "## 6. Commit and push",
+    "## 7. Open the pull request",
+  ])
+    assert.ok(workflow.includes(requirement), requirement);
+  assert.ok(!workflow.includes("## 3. Implement"));
+  assert.ok(!workflow.includes("## 4. Verify"));
+  assert.ok(!workflow.includes("## 5. Commit and push"));
+  assert.ok(!workflow.includes("## 6. Open the pull request"));
+  assert.ok(!workflow.includes("## 7. Trigger a dispatch release"));
+  assert.ok(!workflow.includes("## 8. Report the outcome"));
+});
+
 test("the dispatch-trigger step is gated and points at the post-split dispatch owner", async () => {
   const workflow = await readFile("skills/issue-workflow/SKILL.md", "utf8");
   for (const requirement of [
-    "## 7. Trigger a dispatch release",
+    "## 8. Trigger a dispatch release",
     "Requires: repository-host read/write access and a GitHub Actions dispatch\ncapability — the workflow-dispatch trigger",
     "permitted for the publishing role",
     "a GitHub Actions dispatch capability to\n  trigger a preview/release dispatch when appropriate",
@@ -92,11 +122,11 @@ test("the dispatch-trigger step is gated and points at the post-split dispatch o
     "`main` and `rc`\n  release on push",
     "Confirm the dispatched run started",
     "report the\n  blocker rather than silently skipping the dispatch",
-    "## 8. Report the outcome",
+    "## 9. Report the outcome",
     "dispatch status or why no dispatch was triggered",
   ])
     assert.ok(workflow.includes(requirement), requirement);
-  assert.ok(!workflow.includes("## 7. Report the outcome"));
+  assert.ok(!workflow.includes("## 8. Report the outcome"));
   assert.ok(!workflow.includes("and repository-host write access"));
 });
 
