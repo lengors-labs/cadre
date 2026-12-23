@@ -325,15 +325,18 @@ notes and GitHub release are generated from the same commits, and the version
 lives in the tag: `v<version>`. No file carries it, and the `version` field in
 `package.json` is not the source of truth — do not bump it by hand.
 
-| Branch                          | Role                          | Version                    | How             |
-| :------------------------------ | :---------------------------- | :------------------------- | :-------------- |
-| `main`                          | Released code only.           | `1.2.0`                    | push            |
-| `rc`                            | Integration branch.           | `1.2.0-rc.1`               | push            |
-| `feat/**`, `bug/**`, `chore/**` | Topic branches cut from `rc`. | `1.2.0-preview-<branch>.1` | manual dispatch |
+| Branch                          | Role                          | Version                    | How                                                               |
+| :------------------------------ | :---------------------------- | :------------------------- | :---------------------------------------------------------------- |
+| `main`                          | Released code only.           | `1.2.0`                    | push — `publish-new-version.yml` (`publisher`)                    |
+| `rc`                            | Integration branch.           | `1.2.0-rc.1`               | push — `publish-new-version.yml` (`publisher`)                    |
+| `feat/**`, `bug/**`, `chore/**` | Topic branches cut from `rc`. | `1.2.0-preview-<branch>.1` | manual dispatch — `publish-topic-preview.yml` (`publisher-topic`) |
 
 Promotion is a merge of `rc` into `main`, and `rc` must contain `main` first, so
 drift is settled in the promotion pull request. Pushing to a topic branch does
-nothing; its preview is published only on demand from the Actions tab.
+nothing; its preview is published only on demand from the Actions tab — a manual
+dispatch of `publish-topic-preview.yml` (the `publisher-topic` environment). The
+`main` and `rc` releases run through the push-only `publish-new-version.yml`
+(the `publisher` environment).
 
 Tags are lightweight and unsigned by design, and a release run commits nothing:
 there is no `@semantic-release/git`, no release commit and no `CHANGELOG` file.
