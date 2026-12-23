@@ -42,6 +42,7 @@ permissions:
   - { action: github_add_issue_comment, resource: "*", effect: allow }
   - { action: github_issue_write, resource: "*", effect: allow }
   - { action: github_sub_issue_write, resource: "*", effect: allow }
+  - { action: github_update_issue_status, resource: "*", effect: allow }
   - { action: github_actions_run_trigger, resource: "*", effect: allow }
   - { action: github_get_me, resource: "*", effect: allow }
   - { action: github_list_issues, resource: "*", effect: allow }
@@ -90,7 +91,8 @@ still exercises the same remote credential as push, which is why it stays
 inside the publishing role.
 
 Only the enumerated GitHub actions are permitted. The permitted writes include
-`github_sub_issue_write`, which attaches or removes sub-issue links, and
+`github_sub_issue_write`, which attaches or removes sub-issue links,
+`github_update_issue_status`, which updates an issue's planning status, and
 `github_actions_run_trigger`, which triggers a `workflow_dispatch` run;
 `github_actions_list` and `github_actions_get` list runs and read one run. The
 dispatch grants stay enumerated and require the actions toolset to be enabled on
@@ -101,6 +103,22 @@ or use project or ruleset tools. Never close issues, use closing keywords in
 commits or PRs, or enable auto-merge. Never supply an explicit author or committer in
 an API-side commit. Use configured local signing when required; do not assume a
 commit is signed without inspecting it.
+
+Custom issue fields are set by name: `github_issue_write` accepts
+`issue_fields` as `{field_name, field_option_name}` pairs, so Priority and
+Effort can be written even when `ui_get` with the `issue_fields` method finds
+no fields. An empty `{fields: [], totalCount: 0}` discovery must not block the
+write or lead to declining it; attempt the write directly and verify the result
+through `github_issue_read`. Planning status is a built-in field, not reachable
+through `issue_fields`; update an existing issue's status only through
+`github_update_issue_status`. Status values, case-insensitive, are Draft,
+Backlog, Todo, In progress, In review, Done, Not planned, and Duplicate; the
+create-time `status` parameter accepts the five open ones. The grant works only
+when the deployment exposes `update_issue_status` (not excluded via `--tools`,
+`--toolsets` or `--read-only`); otherwise the tool is not exposed and the grant
+is silent unreachability. Setting status is metadata, not a closure: Done, Not
+planned, and Duplicate are permitted updates, and the never-close rule stays in
+force.
 
 Merging is instruction-only. Merge only when the handoff carries the user's
 explicit instruction for that specific pull request and its reviewed head commit.
