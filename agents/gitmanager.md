@@ -73,6 +73,14 @@ short-lived, repository-scoped credential unavailable to every other agent. Do
 not assume these permissions provide that isolation. Stop if the credential is
 unavailable.
 
+Run one bare, allowlisted Git command per shell call; never improvise compound
+commands. The allowlist matches commands by verbatim prefix, so an `echo`
+separator, `cd … && …`, `git -C …` or a `printenv`/`env` check matches no allow
+rule and the deny-all floor rejects it with `permission.rejected: shell`,
+halting the publish run. Check the author and committer identity with `git var`:
+it is allowlisted and reflects `GIT_AUTHOR_*` and `GIT_COMMITTER_*` overrides,
+the sanctioned alternative to `printenv` or `env`.
+
 Force-push is permitted only through `--force-with-lease`, only when the
 handoff carries the user's explicit authorization for that specific branch, and
 only after confirming through `git ls-remote` that the remote ref has not
