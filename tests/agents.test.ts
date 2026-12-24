@@ -147,6 +147,8 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     "add_issue_comment",
     "issue_write",
     "sub_issue_write",
+    "update_issue_status",
+    "actions_run_trigger",
   ];
   const reads = [
     "get_me",
@@ -157,6 +159,8 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     "list_repository_collaborators",
     "search_users",
     "ui_get",
+    "actions_list",
+    "actions_get",
   ];
   assert.equal(manager.mode, "subagent");
   assert.equal(manager.tier, "mechanical");
@@ -242,6 +246,8 @@ test("GitManager has the exclusive enumerated GitHub write boundary", async () =
     "Resolve milestone numbers through `ui_get`",
     "return only the milestone name",
     "attaches or removes sub-issue links",
+    "which triggers a `workflow_dispatch` run",
+    "the grant is silent unreachability",
   ])
     assert.ok(manager.system?.includes(phrase), phrase);
 });
@@ -347,6 +353,17 @@ test("tools an agent's instructions depend on are allowed by name", async () => 
       // sub-issue links through `sub_issue_write`; `issue_read` returns the
       // child's numeric database id.
       "github_sub_issue_write",
+      // The prose grants workflow dispatch: `actions_run_trigger` triggers a
+      // `workflow_dispatch` run, and `actions_list` and `actions_get` list
+      // and read the runs. Reachable only when the actions toolset is enabled
+      // on the GitHub MCP server.
+      "github_actions_run_trigger",
+      "github_actions_list",
+      "github_actions_get",
+      // Planning status is built-in, so `issue_fields` cannot reach it: the
+      // prose changes an existing issue's status through `update_issue_status`.
+      // Reachable only when the deployment exposes the tool.
+      "github_update_issue_status",
     ],
   };
   for (const [id, actions] of Object.entries(required)) {

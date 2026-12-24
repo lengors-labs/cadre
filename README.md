@@ -120,12 +120,13 @@ delegation, and do not assume it works.
 
 Only GitManager touches the remote. It stages, commits and pushes through local
 Git with a repository-scoped credential, and it uses the GitHub MCP server for
-issue and pull-request operations. Both halves are enumerated: seven write tools
+issue and pull-request operations. Both halves are enumerated: eight write tools
 (`create_branch`, `create_pull_request`, `update_pull_request`,
-`merge_pull_request`, `add_issue_comment`, `issue_write`, `sub_issue_write`) and
-eight read tools, the last being the read-only `ui_get` metadata tool that
-resolves milestone numbers. It has no wildcard MCP rule, no `delete_file`, no
-`update_pull_request_branch`, and no project or ruleset tools.
+`merge_pull_request`, `add_issue_comment`, `issue_write`, `sub_issue_write`,
+`actions_run_trigger`) and ten read tools, the read-only `ui_get` metadata
+tool that resolves milestone numbers, plus the `actions_list` and `actions_get`
+pair that inspects workflow runs. It has no wildcard MCP rule, no `delete_file`,
+no `update_pull_request_branch`, and no project or ruleset tools.
 
 Every other agent denies `git push`, and none holds a GitHub write tool. That
 denial is a guardrail, not a boundary — Developer and Verifier hold a broad
@@ -325,15 +326,18 @@ notes and GitHub release are generated from the same commits, and the version
 lives in the tag: `v<version>`. No file carries it, and the `version` field in
 `package.json` is not the source of truth — do not bump it by hand.
 
-| Branch                          | Role                          | Version                    | How             |
-| :------------------------------ | :---------------------------- | :------------------------- | :-------------- |
-| `main`                          | Released code only.           | `1.2.0`                    | push            |
-| `rc`                            | Integration branch.           | `1.2.0-rc.1`               | push            |
-| `feat/**`, `bug/**`, `chore/**` | Topic branches cut from `rc`. | `1.2.0-preview-<branch>.1` | manual dispatch |
+| Branch                          | Role                          | Version                    | How                                                               |
+| :------------------------------ | :---------------------------- | :------------------------- | :---------------------------------------------------------------- |
+| `main`                          | Released code only.           | `1.2.0`                    | push — `publish-new-version.yml` (`publisher`)                    |
+| `rc`                            | Integration branch.           | `1.2.0-rc.1`               | push — `publish-new-version.yml` (`publisher`)                    |
+| `feat/**`, `bug/**`, `chore/**` | Topic branches cut from `rc`. | `1.2.0-preview-<branch>.1` | manual dispatch — `publish-topic-preview.yml` (`publisher-topic`) |
 
 Promotion is a merge of `rc` into `main`, and `rc` must contain `main` first, so
 drift is settled in the promotion pull request. Pushing to a topic branch does
-nothing; its preview is published only on demand from the Actions tab.
+nothing; its preview is published only on demand from the Actions tab — a manual
+dispatch of `publish-topic-preview.yml` (the `publisher-topic` environment). The
+`main` and `rc` releases run through the push-only `publish-new-version.yml`
+(the `publisher` environment).
 
 Tags are lightweight and unsigned by design, and a release run commits nothing:
 there is no `@semantic-release/git`, no release commit and no `CHANGELOG` file.

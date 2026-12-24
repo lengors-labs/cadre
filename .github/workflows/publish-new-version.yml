@@ -6,15 +6,11 @@ on:
     branches:
       - main
       - rc
-  # Publishes a preview for a single topic branch. The branch must already be
-  # listed in `.releaserc.js`, which is what gives the run its `preview-…`
-  # prerelease identifier and `preview` channel.
-  workflow_dispatch:
 
 jobs:
   validate:
     # The reusable workflow runs the same checks as pull requests before any
-    # automatic release or manually dispatched preview can publish.
+    # automatic release can publish.
     uses: ./.github/workflows/validate.yml
     permissions:
       contents: read
@@ -24,13 +20,6 @@ jobs:
     needs: validate
     runs-on: ubuntu-latest
     environment: publisher
-    # A dispatch is only meaningful on a topic branch; without this guard the
-    # dropdown would also offer `main` and `rc`, which already release on push.
-    if: >-
-      github.event_name != 'workflow_dispatch' ||
-      startsWith(github.ref_name, 'feat/') ||
-      startsWith(github.ref_name, 'bug/') ||
-      startsWith(github.ref_name, 'chore/')
     outputs:
       new_release_published: ${{ steps.semantic-release.outputs.new_release_published }}
       new_release_version: ${{ steps.semantic-release.outputs.new_release_version }}
@@ -44,23 +33,15 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v4
+        id: checkout
         with:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
           persist-credentials: false
 
       # semantic-release pushes a lightweight tag and a git note, neither of which is
-      # signed, so no signing key is imported. The only commit this job writes is the
-      # note, and it is attributed to the app that actually performed the release.
-      # The lookup runs in .github/scripts/resolve-app-identity.sh, authenticated
-      # with the app token this job already holds.
-      - name: Resolve app identity
-        id: app-identity
-        env:
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-          APP_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: ./.github/scripts/resolve-app-identity.sh
-
+      # signed, so no signing key is imported. The note is not visible on GitHub, so
+      # no author or committer identity is overridden for it.
       - name: Publish version
         uses: cycjimmy/semantic-release-action@v4
         id: semantic-release
@@ -70,7 +51,13 @@ jobs:
             semantic-release-gitmoji
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          GIT_AUTHOR_NAME: ${{ steps.app-identity.outputs.name }}
-          GIT_AUTHOR_EMAIL: ${{ steps.app-identity.outputs.email }}
-          GIT_COMMITTER_NAME: ${{ steps.app-identity.outputs.name }}
-          GIT_COMMITTER_EMAIL: ${{ steps.app-identity.outputs.email }}
+
+      # semantic-release authenticates its push with the App token, which can leave
+      # that credential in the checkout's Git metadata despite checkout's
+      # persist-credentials: false. Scrub it even if publishing fails.
+      - name: Remove the token from the checkout
+        if: always() && steps.checkout.outcome == 'success'
+        env:
+          TOKEN: ${{ steps.app-token.outputs.token }}
+        shell: bash
+        run: bash .github/scripts/remove-checkout-token.sh
